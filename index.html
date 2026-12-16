@@ -66,8 +66,8 @@ header{position:fixed;inset:0 0 auto;z-index:5;padding-top:env(safe-area-inset-t
 <div id="sheet" role="dialog" aria-modal="true" aria-labelledby="sheetTitle">
   <div class="panel">
     <h2 id="sheetTitle">Blogs</h2>
-    <p>Add any Tumblr blog by its name. Saved on this phone.</p>
-    <form class="add" id="addForm"><input id="addName" placeholder="blog name, e.g. overclassy" autocomplete="off" autocapitalize="none"><button>Add</button></form>
+    <p>Add a Tumblr blog by its name, or a Reddit community as r/name. Saved on this phone.</p>
+    <form class="add" id="addForm"><input id="addName" placeholder="overclassy or r/carporn" autocomplete="off" autocapitalize="none"><button>Add</button></form>
     <div id="list"></div>
     <button class="done" id="done">Done</button>
   </div>
@@ -85,6 +85,9 @@ const DEFAULT_BLOGS = ["luxoffux", "linxfilter", "subtleclassy", "overclassy", "
 const store = { get(k, d) { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch { return d; } },
   set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} } };
 let blogs = store.get("reedly.blogs", DEFAULT_BLOGS);
+const DEFAULT_SUBS = ["carporn", "spotted", "Porsche", "Ferrari", "F1Porn", "ArchitecturePorn", "RoomPorn", "MostBeautiful",
+  "LuxuryHomes", "OldMoneyAesthetic", "Watches", "handbags", "malefashion"];
+let subs = store.get("reedly.subs", DEFAULT_SUBS);
 let found = store.get("reedly.found", []);       // blogs found through reblogs, same taste
 let blocked = store.get("reedly.blocked", []);   // blogs removed, never added back
 let discover = store.get("reedly.discover", true);
@@ -123,6 +126,32 @@ function tumblrOne(blog, start) {
     document.head.appendChild(s);
   });
 }
+// Reddit: the same JSONP way (jsonp=), else a plain fetch. Adult posts are never used.
+function jsonp(url, param) {
+  return new Promise((resolve, reject) => {
+    const cb = "reedlyCb" + (++seq), s = document.createElement("script");
+    const done = (v, err) => { clearTimeout(t); delete window[cb]; s.remove(); err ? reject(err) : resolve(v); };
+    const t = setTimeout(() => done(null, new Error("timeout")), 15000);
+    window[cb] = data => done(data);
+    s.onerror = () => done(null, new Error("blocked or offline"));
+    s.src = url + "&" + param + "=" + cb;
+    document.head.appendChild(s);
+  });
+}
+const SORTS = ["hot.json?", "top.json?t=week&", "top.json?t=month&", "top.json?t=year&", "top.json?t=all&"];
+async function reddit(sub, sort, after) {
+  const url = "https://www.reddit.com/r/" + encodeURIComponent(sub) + "/" + sort + "limit=50&raw_json=1" + (after ? "&after=" + encodeURIComponent(after) : "");
+  try { return await jsonp(url, "jsonp"); }
+  catch { const r = await fetch(url); if (!r.ok) throw new Error("reddit " + r.status); return r.json(); }
+}
+const okReddit = u => /^https:\/\/(i\.redd\.it|preview\.redd\.it|i\.imgur\.com)\//.test(u || "") && !/\.(gifv|mp4|mov)(\?|$)/i.test(u);
+function redditPhotos(p) {
+  if (p.over_18 || p.is_video || p.spoiler) return [];
+  if (p.is_gallery && p.media_metadata) return (p.gallery_data?.items || []).map(i => p.media_metadata[i.media_id]).filter(m => m?.e === "Image").map(m => m.s?.u).filter(okReddit);
+  if (p.post_hint === "image" || /\.(jpe?g|png)(\?|$)/i.test(p.url || "")) return [okReddit(p.url) ? p.url : p.preview?.images?.[0]?.source?.url].filter(okReddit);
+  return [];
+}
+
 // Every photo in a post: photo posts, photosets, and pictures inside newer "regular" posts.
 const okUrl = u => /^https:\/\/\d+\.media\.tumblr\.com\//.test(u || "") && !/\.(gifv|mp4|mov)(\?|$)/i.test(u);
 function photosOf(p) {
@@ -143,7 +172,28 @@ const textOf = p => [...(p.tags || []), p["regular-title"] || "", p["photo-capti
 
 // ---- Feed: blogs page on their own; each next photo comes from a random blog ----
 const queued = new Set();
-function makeSource(blog, isFound) { return { blog, isFound, start: 0, total: Infinity, buf: [], busy: false, dead: false, first: true, tried: new Set() }; }
+function makeSource(blog, isFound, sub) { return { blog, isFound, sub, start: 0, total: Infinity, buf: [], busy: false, dead: false, first: true, tried: new Set(), sort: SORTS[Math.floor(Math.random() * SORTS.length)], after: null }; }
+async function fillReddit(src) {
+  const d = await reddit(src.sub, src.sort, src.after);
+  const posts = (d?.data?.children || []).map(c => c.data);
+  let fresh = 0;
+  for (const p of posts) {
+    if (NO.test(p.title || "")) continue;
+    for (const img of redditPhotos(p)) {
+      const k = hash(img.replace(/\?.*$/, ""));
+      if (viewedSet.has(k) || queued.has(k)) continue;
+      queued.add(k); fresh++;
+      src.buf.push({ img, k, url: "https://www.reddit.com" + p.permalink, blog: "r/" + src.sub });
+    }
+  }
+  src.after = d?.data?.after;
+  if (!src.after || !posts.length) {   // end of this list: try another sort, or stop
+    const left = SORTS.filter(x => x !== src.sort && !src.tried.has(x));
+    src.tried.add(src.sort);
+    if (left.length) { src.sort = left[Math.floor(Math.random() * left.length)]; src.after = null; } else src.dead = true;
+  }
+  note("r/" + src.sub + ": " + posts.length + " posts, " + fresh + " new photos");
+}
 // After the newest page, jump to random pages of the archive that weren't read yet.
 function nextStart(src) {
   const pages = Math.floor(src.total / 20);
@@ -154,6 +204,7 @@ function nextStart(src) {
 async function fill(src) {
   if (src.busy || src.dead || src.start >= src.total) return;
   src.busy = true;
+  if (src.sub) { try { await fillReddit(src); } catch (e) { src.dead = true; note("r/" + src.sub + ": " + e.message); } src.busy = false; return; }
   try {
     const d = await tumblr(src.blog, src.start);
     src.tried.add(src.start / 20);
@@ -188,7 +239,7 @@ let feed = null, token = 0;
 function shuffle(a) { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }
 function startFeed() {
   const my = ++token;
-  const sources = shuffle([...blogs.map(b => makeSource(b, false)), ...(discover ? found.map(b => makeSource(b, true)) : [])]);
+  const sources = shuffle([...blogs.map(b => makeSource(b, false)), ...subs.map(r => makeSource("r/" + r, false, r)), ...(discover ? found.map(b => makeSource(b, true)) : [])]);
   feed = { sources, count: 0, my };
   queued.clear();
   els.feed.innerHTML = '<div class="note" id="loadingNote"><div>Loading photos…<pre id="status"></pre></div></div>'; els.feed.scrollTop = 0;
@@ -257,6 +308,8 @@ function drawList() {
   t.append(ts, tb); els.list.append(t);
   els.list.append(head("Your blogs (" + blogs.length + ")"));
   for (const name of blogs) els.list.append(row(name, "Remove", () => { blogs = blogs.filter(b => b !== name); blocked = [...blocked, name]; store.set("reedly.blogs", blogs); store.set("reedly.blocked", blocked); drawList(); }));
+  els.list.append(head("Reddit (" + subs.length + ")"));
+  for (const r of subs) els.list.append(row("r/" + r, "Remove", () => { subs = subs.filter(x => x !== r); store.set("reedly.subs", subs); drawList(); }));
   if (found.length) {
     els.list.append(head("Found through reblogs (" + found.length + "). Keep the ones you like, remove the rest."));
     for (const name of [...found].reverse()) els.list.append(row(name, "Remove",
@@ -267,10 +320,14 @@ function drawList() {
   reset.textContent = "Forget seen photos (" + viewed.length + ")";
   reset.onclick = () => { viewed = []; viewedSet.clear(); store.set("reedly.seen", viewed); drawList(); };
   els.list.append(reset);
+  const pre = document.createElement("pre"); pre.style.cssText = "margin-top:14px;font:12px/1.5 ui-monospace,monospace;color:#9a9a9a;white-space:pre-wrap";
+  pre.textContent = "Last loads:\n" + log.slice(-12).join("\n"); els.list.append(pre);
 }
 document.getElementById("addForm").onsubmit = e => {
   e.preventDefault();
-  const v = document.getElementById("addName").value.trim().toLowerCase().replace(/^https?:\/\//, "").replace(/\.tumblr\.com.*$/, "").replace(/^(www\.)?tumblr\.com\//, "").replace(/[^a-z0-9-]/g, "");
+  const raw = document.getElementById("addName").value.trim(), rm = raw.match(/(?:^|reddit\.com\/)r\/([A-Za-z0-9_]+)/);
+  if (rm) { if (!subs.some(x => x.toLowerCase() === rm[1].toLowerCase())) { subs = [rm[1], ...subs]; store.set("reedly.subs", subs); } document.getElementById("addName").value = ""; drawList(); return; }
+  const v = raw.toLowerCase().replace(/^https?:\/\//, "").replace(/\.tumblr\.com.*$/, "").replace(/^(www\.)?tumblr\.com\//, "").replace(/[^a-z0-9-]/g, "");
   if (v && !blogs.includes(v)) { blogs = [v, ...blogs]; blocked = blocked.filter(b => b !== v); found = found.filter(b => b !== v); store.set("reedly.blogs", blogs); store.set("reedly.blocked", blocked); store.set("reedly.found", found); }
   document.getElementById("addName").value = ""; drawList();
 };
