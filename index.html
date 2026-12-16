@@ -38,6 +38,8 @@ header{position:fixed;inset:0 0 auto;z-index:5;padding-top:env(safe-area-inset-t
 .card img.on{opacity:1}
 .card img.back{filter:blur(28px) brightness(.55);transform:scale(1.15);display:none}
 @media (min-aspect-ratio:4/5){.card img.main{object-fit:contain}.card img.back{display:block}.slide{padding-left:max(10px,env(safe-area-inset-left));padding-right:max(10px,env(safe-area-inset-right))}}
+.badge{position:absolute;top:12px;left:12px;z-index:1;height:26px;padding:0 10px;border-radius:13px;font-size:13px;font-weight:700;line-height:26px;background:var(--tif);color:var(--onTif)}
+.badge.found{background:#f2d27a;color:#3a2a00}
 .card .fade{position:absolute;inset:auto 0 0;height:30%;background:linear-gradient(transparent,rgba(0,0,0,.8))}
 .card .meta{position:absolute;left:16px;right:16px;bottom:14px;font-size:14px;color:var(--soft);display:flex;justify-content:space-between;gap:12px}
 .card .meta b{color:var(--ink);font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -213,7 +215,7 @@ async function fillArena(src) {
     const k = hash(img.replace(/\?.*$/, ""));
     if (viewedSet.has(k) || queued.has(k)) continue;
     queued.add(k); fresh++;
-    src.buf.push({ img, k, url: "https://www.are.na/block/" + b.id, blog: src.blog });
+    src.buf.push({ img, k, url: "https://www.are.na/block/" + b.id, blog: src.blog, kind: "Are.na" });
   }
   if (src.tried.size >= pages) src.start = src.total;
   note(src.blog + ": " + (d.contents?.length ?? 0) + " blocks, " + fresh + " new photos");
@@ -268,7 +270,7 @@ async function fill(src) {
         const k = keyOf(img);
         if (viewedSet.has(k) || queued.has(k)) continue;
         queued.add(k); fresh++;
-        src.buf.push({ img, k, url: p["url-with-slug"] || p.url, blog: name });
+        src.buf.push({ img, k, url: p["url-with-slug"] || p.url, blog: name, kind: src.isFound ? "Found" : "" });
       }
     }
     src.start = nextStart(src);
@@ -345,7 +347,8 @@ function addCard(it) {
   const fade = document.createElement("div"); fade.className = "fade";
   const meta = document.createElement("div"); meta.className = "meta";
   const b = document.createElement("b"); b.textContent = it.blog;
-  meta.append(b); a.append(back, img, fade, meta); slide.append(a); els.feed.append(slide); io.observe(slide); seenIO.observe(slide);
+  meta.append(b); a.append(back, img, fade, meta);
+  if (it.kind) { const g = document.createElement("span"); g.className = "badge" + (it.kind === "Found" ? " found" : ""); g.textContent = it.kind; a.append(g); }   // marks photos from the new sources slide.append(a); els.feed.append(slide); io.observe(slide); seenIO.observe(slide);
 }
 // Keep the same photo on screen when the Fold opens or closes, or the phone turns.
 let at = 0, h0 = 0;
