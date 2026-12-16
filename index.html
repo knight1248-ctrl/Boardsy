@@ -45,6 +45,19 @@ header{position:fixed;inset:0 0 auto;z-index:5;padding-top:env(safe-area-inset-t
 .card .meta b{color:var(--ink);font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .note pre{margin-top:14px;font:12px/1.5 ui-monospace,monospace;color:#9a9a9a;white-space:pre-wrap;text-align:left}
 .tail{height:100dvh;scroll-snap-align:start;display:grid;place-items:center;color:var(--soft);font-size:15px}
+#statusView{position:fixed;inset:0;z-index:4;overflow-y:auto;background:var(--bg);padding:calc(env(safe-area-inset-top) + var(--bar) + 12px) max(16px,env(safe-area-inset-right)) calc(env(safe-area-inset-bottom) + 24px) max(16px,env(safe-area-inset-left))}
+#statusView[hidden]{display:none}
+.sum{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px;margin-bottom:14px}
+.sum div{background:#1d1d1d;border-radius:14px;padding:12px 14px}
+.sum b{display:block;font-size:22px}
+.sum span{font-size:13px;color:var(--soft)}
+.tools button{width:100%;height:44px;border-radius:22px;background:var(--tif);color:var(--onTif);font-weight:700;margin-bottom:8px}
+.grp h3{font-size:15px;margin:18px 0 6px;color:var(--soft);font-weight:600}
+.src{display:flex;align-items:center;gap:10px;min-height:40px;border-top:1px solid #262626;font-size:14px}
+.src i{flex:none;width:10px;height:10px;border-radius:50%;background:#555}
+.src i.ok{background:#3ecf8e}.src i.bad{background:#ff5c5c}.src i.busy{background:#f2c14e}
+.src span{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.src em{font-style:normal;color:var(--soft);font-size:13px;text-align:right}
 .note{height:100dvh;scroll-snap-align:start;display:grid;place-items:center;text-align:center;padding:24px;color:var(--soft)}
 
 #sheet{position:fixed;inset:0;z-index:9;background:rgba(0,0,0,.6);display:none}
@@ -66,10 +79,16 @@ header{position:fixed;inset:0 0 auto;z-index:5;padding-top:env(safe-area-inset-t
   <div class="bar">
     <h1>Reedly</h1>
     <button class="icon" id="shuffle" aria-label="Shuffle"><svg viewBox="0 0 24 24"><path d="M16 3h5v5M4 20 21 3M21 16v5h-5M15 15l6 6M4 4l5 5"/></svg></button>
+    <button class="icon" id="statusBtn" aria-label="Status" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M3 12h4l3-8 4 16 3-8h4"/></svg></button>
     <button class="icon" id="manage" aria-label="Blogs"><svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h10"/></svg></button>
   </div>
 </header>
 
+<section id="statusView" hidden aria-label="Status">
+  <div class="sum" id="sum"></div>
+  <div class="tools"><button id="testAll">Load every source now</button></div>
+  <div id="groups"></div>
+</section>
 <main id="feed"><div class="note"><div>Loading photos…<pre id="status"></pre></div></div></main>
 
 <div id="sheet" role="dialog" aria-modal="true" aria-labelledby="sheetTitle">
@@ -123,6 +142,8 @@ function markSeen(k) {
 // ---- Tumblr's public v1 API, loaded as a script (JSONP), one page of 20 posts at a time ----
 let seq = 0, chain = Promise.resolve();
 const log = [];
+const stat = new Map();   // name -> { group, state: wait|busy|ok|bad, photos, msg }
+function mark(name, group, state, extra = {}) { const r = stat.get(name) || { group, photos: 0, state: "wait", msg: "" }; Object.assign(r, { group, state }, extra); stat.set(name, r); if (!els?.status?.hidden) drawStatus(); }
 function note(msg) { log.push(msg); const el = document.getElementById("status"); if (el) el.textContent = log.slice(-6).join("\n"); }
 // One script at a time, so a reply without the callback can't be mixed up with another blog's.
 let parallel = false;   // turns on after the first reply comes through its own callback
@@ -192,6 +213,7 @@ async function arenaBoards() {
   if (arena.boards.length && Date.now() - arena.at < 7 * 864e5) return arena.boards;
   const boards = [];
   for (const q of ARENA_Q) {
+    mark("search: " + q, "Are.na search", "busy");
     try {
       const r = await fetchT("https://api.are.na/v2/search/channels?per=6&q=" + encodeURIComponent(q));
       if (!r.ok) throw new Error("status " + r.status);
@@ -199,7 +221,8 @@ async function arenaBoards() {
       const list = (d.channels || []).filter(c => c.status !== "private" && c.length >= 20 && !NO.test(c.title || "") && !BAD_NAME.test(c.slug || ""));
       for (const c of list.slice(0, 3)) if (!boards.some(b => b.slug === c.slug)) boards.push({ slug: c.slug, title: c.title, length: c.length });
       note("are.na \"" + q + "\": " + list.length + " boards");
-    } catch (e) { note("are.na \"" + q + "\": " + e.message); }
+      mark("search: " + q, "Are.na search", list.length ? "ok" : "bad", { msg: list.length + " boards" });
+    } catch (e) { note("are.na \"" + q + "\": " + e.message); mark("search: " + q, "Are.na search", "bad", { msg: e.message }); }
   }
   if (boards.length) { arena = { at: Date.now(), boards }; store.set("reedly.arena", arena); }
   return boards;
@@ -256,10 +279,13 @@ function nextStart(src) {
   let p; do p = Math.floor(Math.random() * pages); while (src.tried.has(p));
   return p * 20;
 }
+const groupOf = src => src.arena ? "Are.na boards" : src.sub ? "Reddit" : src.isFound ? "Found blogs" : "Your blogs";
 async function fill(src) {
   if (src.busy || src.dead || src.start >= src.total) return;
   src.busy = true;
-  if (src.arena) { try { await fillArena(src); } catch (e) { src.dead = true; note(src.blog + ": " + e.message); } src.busy = false; return; }
+  const before = src.buf.length, r0 = stat.get(src.blog);
+  mark(src.blog, groupOf(src), "busy");
+  if (src.arena) { try { await fillArena(src); mark(src.blog, groupOf(src), "ok", { photos: (r0?.photos || 0) + src.buf.length - before, msg: "" }); } catch (e) { src.dead = true; note(src.blog + ": " + e.message); mark(src.blog, groupOf(src), "bad", { msg: e.message }); } src.busy = false; return; }
   if (src.sub) { try { await fillReddit(src); } catch (e) { src.dead = true; note("r/" + src.sub + ": " + e.message); } src.busy = false; return; }
   try {
     const d = await tumblr(src.blog, src.start);
@@ -280,7 +306,8 @@ async function fill(src) {
     src.start = nextStart(src);
     if (!d.posts?.length) src.dead = true;
     note(src.blog + ": " + (d.posts?.length ?? 0) + " posts, " + fresh + " new photos");
-  } catch (e) { src.dead = true; note(src.blog + ": " + e.message); }
+    mark(src.blog, groupOf(src), "ok", { photos: (r0?.photos || 0) + fresh, msg: "" });
+  } catch (e) { src.dead = true; note(src.blog + ": " + e.message); mark(src.blog, groupOf(src), "bad", { msg: e.message }); }
   src.busy = false;
 }
 function addFound(b) {
@@ -297,7 +324,9 @@ function startFeed() {
   const my = ++token;
   const sources = shuffle([...blogs.map(b => makeSource(b, false)), ...subs.map(r => makeSource("r/" + r, false, r)), ...(discover ? found.map(b => makeSource(b, true)) : [])]);
   feed = { sources, count: 0, my };
-  if (useArena) arenaBoards().then(bs => { if (feed?.my === my) for (const b of bs) feed.sources.push(makeArena(b)); });
+  for (const x of sources) if (!stat.has(x.blog)) mark(x.blog, groupOf(x), "wait");
+  if (useArena && arena.boards.length && Date.now() - arena.at < 7 * 864e5) for (const q of ARENA_Q) if (!stat.has("search: " + q)) mark("search: " + q, "Are.na search", "ok", { msg: "saved from earlier" });
+  if (useArena) arenaBoards().then(bs => { if (feed?.my === my) for (const b of bs) { const x = makeArena(b); feed.sources.push(x); mark(x.blog, "Are.na boards", "wait"); } });
   queued.clear();
   els.feed.innerHTML = '<div class="note" id="loadingNote"><div>Loading photos…<pre id="status"></pre></div></div>'; els.feed.scrollTop = 0;
   more(8);
@@ -368,6 +397,49 @@ const tailWatch = new IntersectionObserver(es => { if (es.some(e => e.isIntersec
 new MutationObserver(() => { const t = document.getElementById("tail"); if (t && !t.dataset.w) { t.dataset.w = 1; tailWatch.observe(t); } }).observe(els.feed, { childList: true });
 els.feed.addEventListener("scroll", () => { autoRuns = 0; const left = els.feed.scrollHeight - els.feed.scrollTop - els.feed.clientHeight; if (left < els.feed.clientHeight * 4) more(8); }, { passive: true });
 document.addEventListener("keydown", e => { if (e.key === "ArrowDown" || e.key === "ArrowUp") { e.preventDefault(); els.feed.scrollBy({ top: (e.key === "ArrowDown" ? 1 : -1) * els.feed.clientHeight, behavior: "smooth" }); } });
+
+// ---- Status: every source, whether it loads, and how many photos it gave ----
+els.status = document.getElementById("statusView");
+const LABEL = { wait: "not tried yet", busy: "loading…", ok: "", bad: "" };
+function drawStatus() {
+  const rows = [...stat.entries()], by = g => rows.filter(([, r]) => r.group === g);
+  const count = (g, st) => by(g).filter(([, r]) => r.state === st).length;
+  const sum = document.getElementById("sum"); sum.innerHTML = "";
+  for (const [label, g] of [["Your blogs", "Your blogs"], ["Found blogs", "Found blogs"], ["Are.na boards", "Are.na boards"]]) {
+    const d = document.createElement("div"), b = document.createElement("b"), sp = document.createElement("span");
+    b.textContent = count(g, "ok") + " / " + by(g).length; sp.textContent = label + " loading" + (count(g, "bad") ? " · " + count(g, "bad") + " blocked" : "");
+    d.append(b, sp); sum.append(d);
+  }
+  const groups = document.getElementById("groups"); groups.innerHTML = "";
+  const order = { bad: 0, busy: 1, ok: 2, wait: 3 };
+  for (const g of ["Are.na search", "Are.na boards", "Your blogs", "Found blogs"]) {
+    const list = by(g).sort((a, b) => order[a[1].state] - order[b[1].state] || a[0].localeCompare(b[0]));
+    if (!list.length) continue;
+    const box = document.createElement("div"); box.className = "grp";
+    const h = document.createElement("h3"); h.textContent = g + " (" + list.length + ")"; box.append(h);
+    for (const [name, r] of list) {
+      const row = document.createElement("div"); row.className = "src";
+      const dot = document.createElement("i"); dot.className = r.state;
+      const n = document.createElement("span"); n.textContent = name;
+      const m = document.createElement("em"); m.textContent = r.state === "bad" ? r.msg : r.state === "ok" ? (g === "Are.na search" ? r.msg : r.photos + " photos") : LABEL[r.state];
+      row.append(dot, n, m); box.append(row);
+    }
+    groups.append(box);
+  }
+  if (!rows.some(([, r]) => r.group.startsWith("Are.na")) && !useArena) groups.prepend(Object.assign(document.createElement("p"), { textContent: "Are.na is switched off in ☰." }));
+}
+document.getElementById("statusBtn").onclick = e => {
+  const open = els.status.hidden; els.status.hidden = !open; e.currentTarget.setAttribute("aria-pressed", open);
+  if (open) drawStatus();
+};
+// Tries every source once, so you can see at a glance which ones load.
+document.getElementById("testAll").onclick = async () => {
+  if (!feed) return;
+  if (useArena) { arena.at = 0; const bs = await arenaBoards(); for (const b of bs) if (!feed.sources.some(x => x.arena === b.slug)) { const x = makeArena(b); feed.sources.push(x); mark(x.blog, "Are.na boards", "wait"); } }
+  const todo = feed.sources.filter(x => !x.busy && !x.dead && !(stat.get(x.blog)?.state === "ok"));
+  for (let i = 0; i < todo.length; i += 6) await Promise.all(todo.slice(i, i + 6).map(fill));
+  drawStatus();
+};
 
 // ---- The blog list: yours, and the ones Reedly found ----
 function row(name, label, onClick, keep) {
