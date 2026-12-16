@@ -7,16 +7,20 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <title>Reedly</title>
-<link rel="manifest" href="data:application/manifest+json,%7B%22name%22%3A%22Reedly%22%2C%22short_name%22%3A%22Reedly%22%2C%22display%22%3A%22standalone%22%2C%22background_color%22%3A%22%23111111%22%2C%22theme_color%22%3A%22%2381D8D0%22%2C%22start_url%22%3A%22.%22%7D">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="icon" href="icon-192.png">
+<meta name="apple-mobile-web-app-title" content="Reedly">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <style>
 :root{--bg:#111;--card:#262626;--ink:#fff;--soft:#c8c8c8;--tif:#81D8D0;--onTif:#0B3B38;--bar:56px;--chips:0px}
 *{box-sizing:border-box;min-width:0;margin:0}
-html,body{height:100%;background:var(--bg);color:var(--ink);font:16px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow:hidden;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;overscroll-behavior:none;background:var(--bg);color:var(--ink);font:16px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow:hidden;-webkit-tap-highlight-color:transparent}
 button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
 @media (prefers-reduced-motion:reduce){*{scroll-behavior:auto!important;transition:none!important}}
 
 header{position:fixed;inset:0 0 auto;z-index:5;padding-top:env(safe-area-inset-top);background:var(--tif);color:var(--onTif)}
-.bar{height:var(--bar);display:flex;align-items:center;gap:4px;padding:0 8px 0 18px}
+.bar{height:var(--bar);display:flex;align-items:center;gap:4px;padding:0 max(8px,env(safe-area-inset-right)) 0 max(18px,env(safe-area-inset-left))}
 .bar h1{flex:1;font-size:22px;font-weight:800;letter-spacing:0}
 .icon{width:44px;height:44px;border-radius:50%;display:grid;place-items:center}
 .icon:focus-visible,.chip:focus-visible{outline:2px solid var(--onTif);outline-offset:2px}
@@ -26,12 +30,14 @@ header{position:fixed;inset:0 0 auto;z-index:5;padding-top:env(safe-area-inset-t
 .chip{flex:none;height:36px;padding:0 14px;border-radius:18px;border:1.5px solid #555;color:var(--soft);font-size:14px;font-weight:600;white-space:nowrap}
 .chip[aria-pressed=true]{background:var(--tif);border-color:var(--tif);color:var(--onTif)}
 
-#feed{position:fixed;inset:0;overflow-y:auto;scroll-snap-type:y mandatory;overscroll-behavior:contain;scrollbar-width:none}
+#feed{position:fixed;inset:0;overflow-y:auto;-webkit-overflow-scrolling:touch;scroll-snap-type:y mandatory;overscroll-behavior:contain;scrollbar-width:none}
 #feed::-webkit-scrollbar{display:none}
 .slide{height:100dvh;scroll-snap-align:start;scroll-snap-stop:always;padding:calc(env(safe-area-inset-top) + var(--bar) + var(--chips) + 4px) 10px calc(env(safe-area-inset-bottom) + 10px);display:flex}
 .card{position:relative;flex:1;border-radius:20px;overflow:hidden;background:var(--card);display:block;color:inherit;text-decoration:none}
 .card img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:0;transition:opacity .35s}
 .card img.on{opacity:1}
+.card img.back{filter:blur(28px) brightness(.55);transform:scale(1.15);display:none}
+@media (min-aspect-ratio:4/5){.card img.main{object-fit:contain}.card img.back{display:block}.slide{padding-left:max(10px,env(safe-area-inset-left));padding-right:max(10px,env(safe-area-inset-right))}}
 .card .fade{position:absolute;inset:auto 0 0;height:30%;background:linear-gradient(transparent,rgba(0,0,0,.8))}
 .card .meta{position:absolute;left:16px;right:16px;bottom:14px;font-size:14px;color:var(--soft);display:flex;justify-content:space-between;gap:12px}
 .card .meta b{color:var(--ink);font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -270,7 +276,7 @@ async function more(n) {
 
 // ---- Cards ----------------------------------------------------------------
 const els = { feed: document.getElementById("feed"), sheet: document.getElementById("sheet"), list: document.getElementById("list") };
-const io = new IntersectionObserver(es => { for (const e of es) if (e.isIntersecting) { const img = e.target.querySelector("img"); if (img && !img.src) img.src = img.dataset.src; } }, { root: els.feed, rootMargin: "200% 0px" });
+const io = new IntersectionObserver(es => { for (const e of es) if (e.isIntersecting) { const img = e.target.querySelector("img.main"); if (img && !img.src) img.src = img.dataset.src; } }, { root: els.feed, rootMargin: "200% 0px" });
 // A photo counts as seen once it fills most of the screen.
 const seenIO = new IntersectionObserver(es => { for (const e of es) if (e.isIntersecting) { markSeen(e.target.dataset.k); seenIO.unobserve(e.target); } }, { root: els.feed, threshold: 0.6 });
 function addCard(it) {
@@ -278,14 +284,19 @@ function addCard(it) {
   document.getElementById("loadingNote")?.remove();
   const slide = document.createElement("section"); slide.className = "slide"; slide.dataset.k = it.k;
   const a = document.createElement("a"); a.className = "card"; a.href = it.url; a.target = "_blank"; a.rel = "noopener noreferrer";
-  const img = document.createElement("img"); img.alt = "Photo from " + it.blog; img.referrerPolicy = "no-referrer"; img.decoding = "async"; img.dataset.src = it.img;
-  img.onload = () => img.classList.add("on");
+  const img = document.createElement("img"); img.className = "main"; img.alt = "Photo from " + it.blog; img.referrerPolicy = "no-referrer"; img.decoding = "async"; img.dataset.src = it.img;
+  const back = document.createElement("img"); back.className = "back"; back.alt = ""; back.setAttribute("aria-hidden", "true"); back.referrerPolicy = "no-referrer";
+  img.onload = () => { img.classList.add("on"); back.src = img.src; back.classList.add("on"); };
   img.onerror = () => slide.remove();
   const fade = document.createElement("div"); fade.className = "fade";
   const meta = document.createElement("div"); meta.className = "meta";
   const b = document.createElement("b"); b.textContent = it.blog;
-  meta.append(b); a.append(img, fade, meta); slide.append(a); els.feed.append(slide); io.observe(slide); seenIO.observe(slide);
+  meta.append(b); a.append(back, img, fade, meta); slide.append(a); els.feed.append(slide); io.observe(slide); seenIO.observe(slide);
 }
+// Keep the same photo on screen when the Fold opens or closes, or the phone turns.
+let at = 0, h0 = 0;
+els.feed.addEventListener("scroll", () => { if (els.feed.clientHeight === h0) at = Math.round(els.feed.scrollTop / Math.max(1, h0)); }, { passive: true });
+new ResizeObserver(() => { const h = els.feed.clientHeight; if (h && h !== h0) { h0 = h; els.feed.scrollTo({ top: at * h, behavior: "instant" }); } }).observe(els.feed);
 // Load more when within 4 cards of the end.
 els.feed.addEventListener("scroll", () => { const left = els.feed.scrollHeight - els.feed.scrollTop - els.feed.clientHeight; if (left < els.feed.clientHeight * 4) more(8); }, { passive: true });
 document.addEventListener("keydown", e => { if (e.key === "ArrowDown" || e.key === "ArrowUp") { e.preventDefault(); els.feed.scrollBy({ top: (e.key === "ArrowDown" ? 1 : -1) * els.feed.clientHeight, behavior: "smooth" }); } });
