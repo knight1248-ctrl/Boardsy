@@ -72,8 +72,8 @@ header{position:fixed;inset:0 0 auto;z-index:5;padding-top:env(safe-area-inset-t
 <div id="sheet" role="dialog" aria-modal="true" aria-labelledby="sheetTitle">
   <div class="panel">
     <h2 id="sheetTitle">Blogs</h2>
-    <p>Add a Tumblr blog by its name, or a Reddit community as r/name. Saved on this phone.</p>
-    <form class="add" id="addForm"><input id="addName" placeholder="overclassy or r/carporn" autocomplete="off" autocapitalize="none"><button>Add</button></form>
+    <p>Add a Tumblr blog by its name. Saved on this phone.</p>
+    <form class="add" id="addForm"><input id="addName" placeholder="blog name, e.g. overclassy" autocomplete="off" autocapitalize="none"><button>Add</button></form>
     <div id="list"></div>
     <button class="done" id="done">Done</button>
   </div>
@@ -93,13 +93,15 @@ const store = { get(k, d) { try { const v = localStorage.getItem(k); return v ? 
 let blogs = store.get("reedly.blogs", DEFAULT_BLOGS);
 const DEFAULT_SUBS = ["carporn", "spotted", "Porsche", "Ferrari", "F1Porn", "ArchitecturePorn", "RoomPorn", "MostBeautiful",
   "LuxuryHomes", "OldMoneyAesthetic", "Watches", "handbags", "malefashion"];
-let subs = store.get("reedly.subs", DEFAULT_SUBS);
-let found = store.get("reedly.found", []);       // blogs found through reblogs, same taste
+let subs = [];   // Reddit blocks web apps from reading it, so it stays off
+let found = store.get("reedly.found2", []);       // blogs found through reblogs, same taste
 let blocked = store.get("reedly.blocked", []);   // blogs removed, never added back
 let discover = store.get("reedly.discover", true);
 const known = () => new Set([...blogs, ...found, ...blocked]);
 // Posts tagged like this are skipped, so found blogs keep to the no-nudity rule.
 const NO = /\b(nsfw|nude|nudity|naked|topless|porn|xxx|explicit|18\+|nsfw18|onlyfans)\b/i;
+// Found blogs whose names point at sex, gore or shock are never added.
+const BAD_NAME = /(nsfw|nud|naked|porn|xxx|sex|tits|titty|boob|fuck|cum|slut|thot|lewd|horny|kink|fetish|onlyfan|18|xxx|choking|victim|gore|blood|feral|demon|monster|hentai|spicy)/i;
 
 // ---- Photos already seen: kept on this phone, never shown again ----
 const hash = s => { let h = 5381; for (let i = 0; i < s.length; i++) h = (h * 33 + s.charCodeAt(i)) | 0; return (h >>> 0).toString(36); };
@@ -219,7 +221,7 @@ async function fill(src) {
     let fresh = 0;
     for (const p of d.posts || []) {
       if (NO.test(textOf(p))) continue;
-      if (discover && feed) for (const b of [p["reblogged-from-name"], p["reblogged-root-name"]]) addFound(b);
+      if (discover && feed && !src.isFound) for (const b of [p["reblogged-from-name"], p["reblogged-root-name"]]) addFound(b);
       for (const img of photosOf(p)) {
         const k = keyOf(img);
         if (viewedSet.has(k) || queued.has(k)) continue;
@@ -234,10 +236,10 @@ async function fill(src) {
   src.busy = false;
 }
 function addFound(b) {
-  if (!b || !/^[a-z0-9-]+$/i.test(b)) return;
+  if (!b || !/^[a-z0-9-]+$/i.test(b) || BAD_NAME.test(b) || /deactivated/i.test(b)) return;
   b = b.toLowerCase();
   if (known().has(b)) return;
-  found = [...found, b].slice(-300); store.set("reedly.found", found);
+  found = [...found, b].slice(-300); store.set("reedly.found2", found);
   feed?.sources.push(makeSource(b, true));
 }
 
@@ -251,25 +253,32 @@ function startFeed() {
   els.feed.innerHTML = '<div class="note" id="loadingNote"><div>Loading photos…<pre id="status"></pre></div></div>'; els.feed.scrollTop = 0;
   more(8);
 }
-// Your blogs come up about 3 times in 4; blogs found through reblogs the rest of the time.
-function pick(f) {
-  const live = s => s.buf.length || (!s.dead && s.start < s.total);
-  const mine = f.sources.filter(s => !s.isFound && live(s)), theirs = f.sources.filter(s => s.isFound && live(s));
-  const pool = theirs.length && (Math.random() < 0.25 || !mine.length) ? theirs : mine;
+// Your blogs come up about 6 times in 7; blogs found through reblogs the rest of the time.
+// Photos already waiting are shown first, so the feed never stalls behind a slow blog.
+const live = s => !s.dead && s.start < s.total;
+function pickReady(f) {
+  const mine = f.sources.filter(s => s.buf.length && !s.isFound), theirs = f.sources.filter(s => s.buf.length && s.isFound);
+  const pool = theirs.length && (Math.random() < 0.15 || !mine.length) ? theirs : mine;
   return pool[Math.floor(Math.random() * pool.length)];
 }
+function toLoad(f, n) {
+  const empty = f.sources.filter(s => !s.buf.length && !s.busy && live(s));
+  const mine = empty.filter(s => !s.isFound), theirs = empty.filter(s => s.isFound);
+  return shuffle([...shuffle(mine).slice(0, n), ...(Math.random() < 0.3 ? shuffle(theirs).slice(0, 1) : [])]).slice(0, n);
+}
+const ready = f => f.sources.reduce((a, s) => a + s.buf.length, 0);
 let loading = false;
 async function more(n) {
   if (loading || !feed) return; loading = true;
-  const f = feed; let added = 0, idle = 0;
+  const f = feed; let added = 0, tries = 0;
   while (added < n && f.my === token) {
-    const s = pick(f);
-    if (!s) break;
-    if (s.buf.length) { addCard(s.buf.shift()); added++; idle = 0; continue; }
-    const batch = [s, ...f.sources.filter(x => x !== s && !x.buf.length && !x.dead && !x.busy && x.start < x.total).slice(0, 3)];
-    await Promise.all(batch.map(fill));
-    if (++idle > 30) break;
+    const s = pickReady(f);
+    if (s) { addCard(s.buf.shift()); added++; continue; }
+    const batch = toLoad(f, 4);
+    if (!batch.length || ++tries > 12) break;
+    await Promise.race(batch.map(fill));   // go on as soon as one blog answers
   }
+  if (f.my === token && ready(f) < 40) toLoad(f, 3).forEach(fill);   // stay ahead in the background
   if (f.my === token && !f.count) { els.feed.innerHTML = '<div class="note"><div>No new photos right now.<pre id="status"></pre></div></div>'; note("page: " + location.protocol + "//" + location.host); }
   loading = false;
 }
@@ -319,13 +328,11 @@ function drawList() {
   t.append(ts, tb); els.list.append(t);
   els.list.append(head("Your blogs (" + blogs.length + ")"));
   for (const name of blogs) els.list.append(row(name, "Remove", () => { blogs = blogs.filter(b => b !== name); blocked = [...blocked, name]; store.set("reedly.blogs", blogs); store.set("reedly.blocked", blocked); drawList(); }));
-  els.list.append(head("Reddit (" + subs.length + ")"));
-  for (const r of subs) els.list.append(row("r/" + r, "Remove", () => { subs = subs.filter(x => x !== r); store.set("reedly.subs", subs); drawList(); }));
   if (found.length) {
     els.list.append(head("Found through reblogs (" + found.length + "). Keep the ones you like, remove the rest."));
     for (const name of [...found].reverse()) els.list.append(row(name, "Remove",
-      () => { found = found.filter(b => b !== name); blocked = [...blocked, name]; store.set("reedly.found", found); store.set("reedly.blocked", blocked); drawList(); },
-      () => { found = found.filter(b => b !== name); blogs = [name, ...blogs]; store.set("reedly.found", found); store.set("reedly.blogs", blogs); drawList(); }));
+      () => { found = found.filter(b => b !== name); blocked = [...blocked, name]; store.set("reedly.found2", found); store.set("reedly.blocked", blocked); drawList(); },
+      () => { found = found.filter(b => b !== name); blogs = [name, ...blogs]; store.set("reedly.found2", found); store.set("reedly.blogs", blogs); drawList(); }));
   }
   const reset = document.createElement("button"); reset.className = "row"; reset.style.width = "100%"; reset.style.color = "var(--soft)";
   reset.textContent = "Forget seen photos (" + viewed.length + ")";
@@ -336,10 +343,9 @@ function drawList() {
 }
 document.getElementById("addForm").onsubmit = e => {
   e.preventDefault();
-  const raw = document.getElementById("addName").value.trim(), rm = raw.match(/(?:^|reddit\.com\/)r\/([A-Za-z0-9_]+)/);
-  if (rm) { if (!subs.some(x => x.toLowerCase() === rm[1].toLowerCase())) { subs = [rm[1], ...subs]; store.set("reedly.subs", subs); } document.getElementById("addName").value = ""; drawList(); return; }
+  const raw = document.getElementById("addName").value.trim();
   const v = raw.toLowerCase().replace(/^https?:\/\//, "").replace(/\.tumblr\.com.*$/, "").replace(/^(www\.)?tumblr\.com\//, "").replace(/[^a-z0-9-]/g, "");
-  if (v && !blogs.includes(v)) { blogs = [v, ...blogs]; blocked = blocked.filter(b => b !== v); found = found.filter(b => b !== v); store.set("reedly.blogs", blogs); store.set("reedly.blocked", blocked); store.set("reedly.found", found); }
+  if (v && !blogs.includes(v)) { blogs = [v, ...blogs]; blocked = blocked.filter(b => b !== v); found = found.filter(b => b !== v); store.set("reedly.blogs", blogs); store.set("reedly.blocked", blocked); store.set("reedly.found2", found); }
   document.getElementById("addName").value = ""; drawList();
 };
 document.getElementById("manage").onclick = () => { drawList(); els.sheet.classList.add("open"); };
