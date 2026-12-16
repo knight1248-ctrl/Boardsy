@@ -44,6 +44,7 @@ header{position:fixed;inset:0 0 auto;z-index:5;padding-top:env(safe-area-inset-t
 .card .meta{position:absolute;left:16px;right:16px;bottom:14px;font-size:14px;color:var(--soft);display:flex;justify-content:space-between;gap:12px}
 .card .meta b{color:var(--ink);font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .note pre{margin-top:14px;font:12px/1.5 ui-monospace,monospace;color:#9a9a9a;white-space:pre-wrap;text-align:left}
+.tail{height:100dvh;scroll-snap-align:start;display:grid;place-items:center;color:var(--soft);font-size:15px}
 .note{height:100dvh;scroll-snap-align:start;display:grid;place-items:center;text-align:center;padding:24px;color:var(--soft)}
 
 #sheet{position:fixed;inset:0;z-index:9;background:rgba(0,0,0,.6);display:none}
@@ -124,13 +125,14 @@ let seq = 0, chain = Promise.resolve();
 const log = [];
 function note(msg) { log.push(msg); const el = document.getElementById("status"); if (el) el.textContent = log.slice(-6).join("\n"); }
 // One script at a time, so a reply without the callback can't be mixed up with another blog's.
-function tumblr(blog, start) { const p = chain.then(() => tumblrOne(blog, start)); chain = p.catch(() => {}); return p; }
+let parallel = false;   // turns on after the first reply comes through its own callback
+function tumblr(blog, start) { if (parallel) return tumblrOne(blog, start); const p = chain.then(() => tumblrOne(blog, start)); chain = p.catch(() => {}); return p; }
 function tumblrOne(blog, start) {
   return new Promise((resolve, reject) => {
     const cb = "reedlyCb" + (++seq), s = document.createElement("script");
     const done = (v, err) => { clearTimeout(t); delete window[cb]; s.remove(); err ? reject(err) : resolve(v); };
     const t = setTimeout(() => done(null, new Error("timeout")), 15000);
-    window[cb] = data => done(data);
+    window[cb] = data => { parallel = true; done(data); };
     s.onerror = () => done(null, new Error("blocked or offline"));
     s.onload = () => setTimeout(() => { if (window[cb]) { const d = window.tumblr_api_read; window.tumblr_api_read = undefined; d ? done(d) : done(null, new Error("reply was not data")); } }, 0);
     s.src = "https://" + encodeURIComponent(blog) + ".tumblr.com/api/read/json?num=20&start=" + start + "&callback=" + cb;
@@ -185,12 +187,13 @@ const textOf = p => [...(p.tags || []), p["regular-title"] || "", p["photo-capti
 const ARENA_Q = ["old money", "quiet luxury", "luxury lifestyle", "supercars", "classic cars", "architecture", "interior design", "luxury homes", "yachts", "fashion editorial", "haute couture", "watches"];
 let arena = store.get("reedly.arena", { at: 0, boards: [] });
 let useArena = store.get("reedly.useArena", true);
+const fetchT = (url, ms = 12000) => { const c = new AbortController(), t = setTimeout(() => c.abort(), ms); return fetch(url, { signal: c.signal }).finally(() => clearTimeout(t)); };
 async function arenaBoards() {
   if (arena.boards.length && Date.now() - arena.at < 7 * 864e5) return arena.boards;
   const boards = [];
   for (const q of ARENA_Q) {
     try {
-      const r = await fetch("https://api.are.na/v2/search/channels?per=6&q=" + encodeURIComponent(q));
+      const r = await fetchT("https://api.are.na/v2/search/channels?per=6&q=" + encodeURIComponent(q));
       if (!r.ok) throw new Error("status " + r.status);
       const d = await r.json();
       const list = (d.channels || []).filter(c => c.status !== "private" && c.length >= 20 && !NO.test(c.title || "") && !BAD_NAME.test(c.slug || ""));
@@ -206,7 +209,7 @@ async function fillArena(src) {
   const pages = Math.max(1, Math.ceil(src.total / 50));
   let page; if (src.first) page = 1; else { if (src.tried.size >= pages) { src.dead = true; return; } do page = 1 + Math.floor(Math.random() * pages); while (src.tried.has(page)); }
   src.first = false; src.tried.add(page);
-  const r = await fetch("https://api.are.na/v2/channels/" + encodeURIComponent(src.arena) + "/contents?per=50&page=" + page);
+  const r = await fetchT("https://api.are.na/v2/channels/" + encodeURIComponent(src.arena) + "/contents?per=50&page=" + page);
   if (!r.ok) throw new Error("status " + r.status);
   const d = await r.json();
   let fresh = 0;
@@ -315,7 +318,7 @@ function toLoad(f, n) {
   return shuffle([...shuffle(mine).slice(0, n), ...(Math.random() < 0.5 ? shuffle(boards).slice(0, 1) : []), ...(Math.random() < 0.3 ? shuffle(theirs).slice(0, 1) : [])]).slice(0, n);
 }
 const ready = f => f.sources.reduce((a, s) => a + s.buf.length, 0);
-let loading = false;
+let loading = false, autoRuns = 0;
 async function more(n) {
   if (loading || !feed) return; loading = true;
   const f = feed; let added = 0, tries = 0;
@@ -329,6 +332,8 @@ async function more(n) {
   if (f.my === token && ready(f) < 40) toLoad(f, 3).forEach(fill);   // stay ahead in the background
   if (f.my === token && !f.count) { els.feed.innerHTML = '<div class="note"><div>No new photos right now.<pre id="status"></pre></div></div>'; note("page: " + location.protocol + "//" + location.host); }
   loading = false;
+  const t = document.getElementById("tail");   // still at the end card: keep going
+  if (t && added && f.my === token && autoRuns++ < 3 && els.feed.scrollTop + els.feed.clientHeight > t.offsetTop + 10) setTimeout(() => more(8), 0);
 }
 
 // ---- Cards ----------------------------------------------------------------
@@ -339,6 +344,8 @@ const seenIO = new IntersectionObserver(es => { for (const e of es) if (e.isInte
 function addCard(it) {
   feed.count++;
   document.getElementById("loadingNote")?.remove();
+  let tail = document.getElementById("tail");
+  if (!tail) { tail = document.createElement("div"); tail.id = "tail"; tail.className = "tail"; tail.textContent = "Loading more photos…"; els.feed.append(tail); }
   const slide = document.createElement("section"); slide.className = "slide"; slide.dataset.k = it.k;
   const a = document.createElement("a"); a.className = "card"; a.href = it.url; a.target = "_blank"; a.rel = "noopener noreferrer";
   const img = document.createElement("img"); img.className = "main"; img.alt = "Photo from " + it.blog; img.referrerPolicy = "no-referrer"; img.decoding = "async"; img.dataset.src = it.img;
@@ -349,14 +356,17 @@ function addCard(it) {
   const meta = document.createElement("div"); meta.className = "meta";
   const b = document.createElement("b"); b.textContent = it.blog;
   meta.append(b); a.append(back, img, fade, meta);
-  if (it.kind) { const g = document.createElement("span"); g.className = "badge" + (it.kind === "Found" ? " found" : ""); g.textContent = it.kind; a.append(g); }   // marks photos from the new sources slide.append(a); els.feed.append(slide); io.observe(slide); seenIO.observe(slide);
+  if (it.kind) { const g = document.createElement("span"); g.className = "badge" + (it.kind === "Found" ? " found" : ""); g.textContent = it.kind; a.append(g); }   // marks photos from the new sources
+  slide.append(a); els.feed.insertBefore(slide, tail); io.observe(slide); seenIO.observe(slide);
 }
 // Keep the same photo on screen when the Fold opens or closes, or the phone turns.
 let at = 0, h0 = 0;
 els.feed.addEventListener("scroll", () => { if (els.feed.clientHeight === h0) at = Math.round(els.feed.scrollTop / Math.max(1, h0)); }, { passive: true });
 new ResizeObserver(() => { const h = els.feed.clientHeight; if (h && h !== h0) { h0 = h; els.feed.scrollTo({ top: at * h, behavior: "instant" }); } }).observe(els.feed);
-// Load more when within 4 cards of the end.
-els.feed.addEventListener("scroll", () => { const left = els.feed.scrollHeight - els.feed.scrollTop - els.feed.clientHeight; if (left < els.feed.clientHeight * 4) more(8); }, { passive: true });
+// Load more when within 4 cards of the end, and at once if the end card shows.
+const tailWatch = new IntersectionObserver(es => { if (es.some(e => e.isIntersecting)) more(8); }, { root: els.feed, threshold: 0.3 });
+new MutationObserver(() => { const t = document.getElementById("tail"); if (t && !t.dataset.w) { t.dataset.w = 1; tailWatch.observe(t); } }).observe(els.feed, { childList: true });
+els.feed.addEventListener("scroll", () => { autoRuns = 0; const left = els.feed.scrollHeight - els.feed.scrollTop - els.feed.clientHeight; if (left < els.feed.clientHeight * 4) more(8); }, { passive: true });
 document.addEventListener("keydown", e => { if (e.key === "ArrowDown" || e.key === "ArrowUp") { e.preventDefault(); els.feed.scrollBy({ top: (e.key === "ArrowDown" ? 1 : -1) * els.feed.clientHeight, behavior: "smooth" }); } });
 
 // ---- The blog list: yours, and the ones Reedly found ----
