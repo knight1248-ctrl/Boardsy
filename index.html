@@ -65,7 +65,7 @@ header{position:fixed;inset:0 0 auto;z-index:5;padding-top:env(safe-area-inset-t
 
 <div id="sheet" role="dialog" aria-modal="true" aria-labelledby="sheetTitle">
   <div class="panel">
-    <h2 id="sheetTitle">Blogs in “All”</h2>
+    <h2 id="sheetTitle">Blogs</h2>
     <p>Add any Tumblr blog by its name. Saved on this phone.</p>
     <form class="add" id="addForm"><input id="addName" placeholder="blog name, e.g. overclassy" autocomplete="off" autocapitalize="none"><button>Add</button></form>
     <div id="list"></div>
@@ -76,26 +76,7 @@ header{position:fixed;inset:0 0 auto;z-index:5;padding-top:env(safe-area-inset-t
 <script>
 {
 // ---- Sources -------------------------------------------------------------
-// Topic buttons from luxoffux tags, and blog buttons. "All" mixes every blog in the list below.
-const LUX = "luxoffux";
-const TOPICS = [
-  { name: "Handbags", blog: LUX, tags: ["handbag", "bag", "purse", "birkin bag"] },
-  { name: "Shoes & heels", blog: LUX, tags: ["shoes", "heels", "sandals"] },
-  { name: "Outfits", blog: LUX, tags: ["outfit"] },
-  { name: "Jewelry & watches", blog: LUX, tags: ["jewelry", "rings", "audemarspiguet", "watch"] },
-  { name: "Interior", blog: LUX, tags: ["interior design", "interior", "bedroom"] },
-  { name: "Exterior", blog: LUX, tags: ["exterior design", "exterior"] },
-  { name: "Pools & views", blog: LUX, tags: ["pool", "view", "beach"] },
-  { name: "Food & drink", blog: LUX, tags: ["food", "drink", "wine"] },
-  { name: "Beauty", blog: LUX, tags: ["skincare", "makeup", "perfume"] },
-  { name: "Linxpiration", blog: "linxfilter" },
-  { name: "Old money", blog: "subtleclassy" },
-  { name: "Classy", blog: "overclassy" },
-  { name: "Cars", blog: "automaniac-x" },
-  { name: "Cars & homes", blog: "envyavenue" },
-  { name: "Country house", blog: "thesixthduke" },
-  { name: "Design", blog: "formlab" },
-];
+// Your blogs. Reedly mixes all of them, plus similar blogs it finds through reblogs.
 const DEFAULT_BLOGS = ["luxoffux", "linxfilter", "subtleclassy", "overclassy", "automaniac-x", "envyavenue",
   "miamlsunshine", "livesunique", "thesixthduke", "gorgeousfemininity", "cityrulers", "onlythesexiestgirls", "europian",
   "modedamour", "out-andabout", "formlab", "florial", "ocea", "luxware", "lustingupon", "glowust", "chanelrohses", "noirvogue",
@@ -104,22 +85,41 @@ const DEFAULT_BLOGS = ["luxoffux", "linxfilter", "subtleclassy", "overclassy", "
 const store = { get(k, d) { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch { return d; } },
   set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} } };
 let blogs = store.get("reedly.blogs", DEFAULT_BLOGS);
+let found = store.get("reedly.found", []);       // blogs found through reblogs, same taste
+let blocked = store.get("reedly.blocked", []);   // blogs removed, never added back
+let discover = store.get("reedly.discover", true);
+const known = () => new Set([...blogs, ...found, ...blocked]);
+// Posts tagged like this are skipped, so found blogs keep to the no-nudity rule.
+const NO = /\b(nsfw|nude|nudity|naked|topless|porn|xxx|explicit|18\+|nsfw18|onlyfans)\b/i;
+
+// ---- Photos already seen: kept on this phone, never shown again ----
+const hash = s => { let h = 5381; for (let i = 0; i < s.length; i++) h = (h * 33 + s.charCodeAt(i)) | 0; return (h >>> 0).toString(36); };
+const keyOf = u => hash(u.replace(/^https:\/\/\d+\.media\.tumblr\.com\//, "").replace(/\/s\d+x\d+\/.*$/, ""));   // same photo at any size
+let viewed = store.get("reedly.seen", []);
+const viewedSet = new Set(viewed);
+let saveT = 0;
+function markSeen(k) {
+  if (viewedSet.has(k)) return;
+  viewedSet.add(k); viewed.push(k);
+  if (viewed.length > 40000) viewed = viewed.slice(-30000);
+  clearTimeout(saveT); saveT = setTimeout(() => store.set("reedly.seen", viewed), 800);
+}
 
 // ---- Tumblr's public v1 API, loaded as a script (JSONP), one page of 20 posts at a time ----
 let seq = 0, chain = Promise.resolve();
 const log = [];
 function note(msg) { log.push(msg); const el = document.getElementById("status"); if (el) el.textContent = log.slice(-6).join("\n"); }
 // One script at a time, so a reply without the callback can't be mixed up with another blog's.
-function tumblr(blog, start, tag) { const p = chain.then(() => tumblrOne(blog, start, tag)); chain = p.catch(() => {}); return p; }
-function tumblrOne(blog, start, tag) {
+function tumblr(blog, start) { const p = chain.then(() => tumblrOne(blog, start)); chain = p.catch(() => {}); return p; }
+function tumblrOne(blog, start) {
   return new Promise((resolve, reject) => {
     const cb = "reedlyCb" + (++seq), s = document.createElement("script");
     const done = (v, err) => { clearTimeout(t); delete window[cb]; s.remove(); err ? reject(err) : resolve(v); };
     const t = setTimeout(() => done(null, new Error("timeout")), 15000);
     window[cb] = data => done(data);
     s.onerror = () => done(null, new Error("blocked or offline"));
-    s.onload = () => setTimeout(() => { if (window[cb]) { const d = window.tumblr_api_read; window.tumblr_api_read = undefined; d ? done(d) : done(null, new Error("reply was not data (redirect or login page?)")); } }, 0);
-    s.src = "https://" + encodeURIComponent(blog) + ".tumblr.com/api/read/json?num=20&start=" + start + "&callback=" + cb + (tag ? "&tagged=" + encodeURIComponent(tag) : "");
+    s.onload = () => setTimeout(() => { if (window[cb]) { const d = window.tumblr_api_read; window.tumblr_api_read = undefined; d ? done(d) : done(null, new Error("reply was not data")); } }, 0);
+    s.src = "https://" + encodeURIComponent(blog) + ".tumblr.com/api/read/json?num=20&start=" + start + "&callback=" + cb;
     document.head.appendChild(s);
   });
 }
@@ -139,99 +139,147 @@ function photosOf(p) {
   }
   return out.filter(okUrl);
 }
+const textOf = p => [...(p.tags || []), p["regular-title"] || "", p["photo-caption"] || "", p["regular-body"] || ""].join(" ").replace(/<[^>]+>/g, " ");
 
-// ---- Feeds: each source pages on its own; "All" and multi-tag topics take turns between sources ----
-const seen = new Set();
-function makeSource(blog, tag) { return { blog, tag, start: 0, total: Infinity, buf: [], busy: false, dead: false, first: true }; }
+// ---- Feed: blogs page on their own; each next photo comes from a random blog ----
+const queued = new Set();
+function makeSource(blog, isFound) { return { blog, isFound, start: 0, total: Infinity, buf: [], busy: false, dead: false, first: true, tried: new Set() }; }
+// After the newest page, jump to random pages of the archive that weren't read yet.
+function nextStart(src) {
+  const pages = Math.floor(src.total / 20);
+  if (pages <= 1 || src.tried.size >= pages) return src.total;
+  let p; do p = Math.floor(Math.random() * pages); while (src.tried.has(p));
+  return p * 20;
+}
 async function fill(src) {
   if (src.busy || src.dead || src.start >= src.total) return;
   src.busy = true;
   try {
-    const d = await tumblr(src.blog, src.start, src.tag);
-    src.total = d["posts-total"] ?? 0; src.start = src.first && src.total > 40 ? 20 * Math.floor(Math.random() * Math.floor(src.total / 20)) : src.start + 20; src.first = false;
+    const d = await tumblr(src.blog, src.start);
+    src.tried.add(src.start / 20);
+    src.total = d["posts-total"] ?? 0;
     const name = d.tumblelog?.name || src.blog;
-    for (const p of d.posts || []) for (const img of photosOf(p))
-      if (!seen.has(img)) { seen.add(img); src.buf.push({ img, url: p["url-with-slug"] || p.url, blog: name, tag: src.tag, t: p["unix-timestamp"] * 1000 }); }
+    let fresh = 0;
+    for (const p of d.posts || []) {
+      if (NO.test(textOf(p))) continue;
+      if (discover && feed) for (const b of [p["reblogged-from-name"], p["reblogged-root-name"]]) addFound(b);
+      for (const img of photosOf(p)) {
+        const k = keyOf(img);
+        if (viewedSet.has(k) || queued.has(k)) continue;
+        queued.add(k); fresh++;
+        src.buf.push({ img, k, url: p["url-with-slug"] || p.url, blog: name });
+      }
+    }
+    src.start = nextStart(src);
     if (!d.posts?.length) src.dead = true;
-    note(src.blog + (src.tag ? " #" + src.tag : "") + ": " + (d.posts?.length ?? 0) + " posts, " + src.buf.length + " photos");
+    note(src.blog + ": " + (d.posts?.length ?? 0) + " posts, " + fresh + " new photos");
   } catch (e) { src.dead = true; note(src.blog + ": " + e.message); }
   src.busy = false;
+}
+function addFound(b) {
+  if (!b || !/^[a-z0-9-]+$/i.test(b)) return;
+  b = b.toLowerCase();
+  if (known().has(b)) return;
+  found = [...found, b].slice(-300); store.set("reedly.found", found);
+  feed?.sources.push(makeSource(b, true));
 }
 
 let feed = null, token = 0;
 function shuffle(a) { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }
-function startFeed(chip) {
+function startFeed() {
   const my = ++token;
-  const sources = chip.name === "All" ? shuffle(blogs.map(b => makeSource(b))) : chip.tags ? chip.tags.map(t => makeSource(chip.blog, t)) : [makeSource(chip.blog)];
-  feed = { sources, turn: 0, count: 0, my };
-  seen.clear();
+  const sources = shuffle([...blogs.map(b => makeSource(b, false)), ...(discover ? found.map(b => makeSource(b, true)) : [])]);
+  feed = { sources, count: 0, my };
+  queued.clear();
   els.feed.innerHTML = '<div class="note" id="loadingNote"><div>Loading photos…<pre id="status"></pre></div></div>'; els.feed.scrollTop = 0;
   more(8);
 }
-// Take turns between sources until n new cards are added; load pages as needed, a few at a time.
+// Your blogs come up about 3 times in 4; blogs found through reblogs the rest of the time.
+function pick(f) {
+  const live = s => s.buf.length || (!s.dead && s.start < s.total);
+  const mine = f.sources.filter(s => !s.isFound && live(s)), theirs = f.sources.filter(s => s.isFound && live(s));
+  const pool = theirs.length && (Math.random() < 0.25 || !mine.length) ? theirs : mine;
+  return pool[Math.floor(Math.random() * pool.length)];
+}
 let loading = false;
 async function more(n) {
   if (loading || !feed) return; loading = true;
   const f = feed; let added = 0, idle = 0;
-  while (added < n && f.my === token && f.sources.some(s => s.buf.length || (!s.dead && s.start < s.total))) {
-    const s = f.sources[Math.floor(Math.random() * f.sources.length)]; f.turn++;
+  while (added < n && f.my === token) {
+    const s = pick(f);
+    if (!s) break;
     if (s.buf.length) { addCard(s.buf.shift()); added++; idle = 0; continue; }
-    if (!s.dead && s.start < s.total) {
-      const batch = f.sources.filter(x => !x.buf.length && !x.dead && !x.busy && x.start < x.total).slice(0, 4);
-      await Promise.all(batch.map(fill));
-    }
-    if (++idle > f.sources.length * 2) break;
+    const batch = [s, ...f.sources.filter(x => x !== s && !x.buf.length && !x.dead && !x.busy && x.start < x.total).slice(0, 3)];
+    await Promise.all(batch.map(fill));
+    if (++idle > 30) break;
   }
-  if (f.my === token && !f.count) { els.feed.innerHTML = '<div class="note"><div>No photos found here.<pre id="status"></pre></div></div>'; note("page: " + location.protocol + "//" + location.host); }
+  if (f.my === token && !f.count) { els.feed.innerHTML = '<div class="note"><div>No new photos right now.<pre id="status"></pre></div></div>'; note("page: " + location.protocol + "//" + location.host); }
   loading = false;
 }
 
 // ---- Cards ----------------------------------------------------------------
 const els = { feed: document.getElementById("feed"), sheet: document.getElementById("sheet"), list: document.getElementById("list") };
-const ago = t => { if (!t) return ""; const d = (Date.now() - t) / 864e5; return d < 1 ? "Today" : d < 30 ? Math.floor(d) + "d ago" : new Date(t).toLocaleDateString(undefined, { month: "short", year: "numeric" }); };
 const io = new IntersectionObserver(es => { for (const e of es) if (e.isIntersecting) { const img = e.target.querySelector("img"); if (img && !img.src) img.src = img.dataset.src; } }, { root: els.feed, rootMargin: "200% 0px" });
+// A photo counts as seen once it fills most of the screen.
+const seenIO = new IntersectionObserver(es => { for (const e of es) if (e.isIntersecting) { markSeen(e.target.dataset.k); seenIO.unobserve(e.target); } }, { root: els.feed, threshold: 0.6 });
 function addCard(it) {
   feed.count++;
   document.getElementById("loadingNote")?.remove();
-  const slide = document.createElement("section"); slide.className = "slide";
+  const slide = document.createElement("section"); slide.className = "slide"; slide.dataset.k = it.k;
   const a = document.createElement("a"); a.className = "card"; a.href = it.url; a.target = "_blank"; a.rel = "noopener noreferrer";
   const img = document.createElement("img"); img.alt = "Photo from " + it.blog; img.referrerPolicy = "no-referrer"; img.decoding = "async"; img.dataset.src = it.img;
   img.onload = () => img.classList.add("on");
   img.onerror = () => slide.remove();
   const fade = document.createElement("div"); fade.className = "fade";
   const meta = document.createElement("div"); meta.className = "meta";
-  const b = document.createElement("b"); b.textContent = it.blog + (it.tag ? " · " + it.tag : "");
-  const s = document.createElement("span"); s.textContent = ago(it.t);
-  meta.append(b, s); a.append(img, fade, meta); slide.append(a); els.feed.append(slide); io.observe(slide);
+  const b = document.createElement("b"); b.textContent = it.blog;
+  meta.append(b); a.append(img, fade, meta); slide.append(a); els.feed.append(slide); io.observe(slide); seenIO.observe(slide);
 }
 // Load more when within 4 cards of the end.
 els.feed.addEventListener("scroll", () => { const left = els.feed.scrollHeight - els.feed.scrollTop - els.feed.clientHeight; if (left < els.feed.clientHeight * 4) more(8); }, { passive: true });
 document.addEventListener("keydown", e => { if (e.key === "ArrowDown" || e.key === "ArrowUp") { e.preventDefault(); els.feed.scrollBy({ top: (e.key === "ArrowDown" ? 1 : -1) * els.feed.clientHeight, behavior: "smooth" }); } });
 
-// ---- The blog list -------------------------------------------------
-const ALL = { name: "All" };
+// ---- The blog list: yours, and the ones Reedly found ----
+function row(name, label, onClick, keep) {
+  const r = document.createElement("div"); r.className = "row";
+  const s = document.createElement("span"); s.textContent = name;
+  if (keep) { const k = document.createElement("button"); k.textContent = "Keep"; k.onclick = keep; r.append(s, k); } else r.append(s);
+  const x = document.createElement("button"); x.textContent = label; x.onclick = onClick; r.append(x);
+  return r;
+}
+function head(text) { const h = document.createElement("p"); h.style.marginTop = "18px"; h.textContent = text; return h; }
 function drawList() {
   els.list.innerHTML = "";
-  for (const name of blogs) {
-    const r = document.createElement("div"); r.className = "row";
-    const s = document.createElement("span"); s.textContent = name;
-    const x = document.createElement("button"); x.textContent = "Remove";
-    x.onclick = () => { blogs = blogs.filter(b => b !== name); store.set("reedly.blogs", blogs); drawList(); };
-    r.append(s, x); els.list.append(r);
+  const t = document.createElement("div"); t.className = "row";
+  const ts = document.createElement("span"); ts.textContent = "Find similar blogs through reblogs";
+  const tb = document.createElement("button"); tb.textContent = discover ? "On" : "Off"; tb.setAttribute("aria-pressed", discover);
+  tb.onclick = () => { discover = !discover; store.set("reedly.discover", discover); drawList(); };
+  t.append(ts, tb); els.list.append(t);
+  els.list.append(head("Your blogs (" + blogs.length + ")"));
+  for (const name of blogs) els.list.append(row(name, "Remove", () => { blogs = blogs.filter(b => b !== name); blocked = [...blocked, name]; store.set("reedly.blogs", blogs); store.set("reedly.blocked", blocked); drawList(); }));
+  if (found.length) {
+    els.list.append(head("Found through reblogs (" + found.length + "). Keep the ones you like, remove the rest."));
+    for (const name of [...found].reverse()) els.list.append(row(name, "Remove",
+      () => { found = found.filter(b => b !== name); blocked = [...blocked, name]; store.set("reedly.found", found); store.set("reedly.blocked", blocked); drawList(); },
+      () => { found = found.filter(b => b !== name); blogs = [name, ...blogs]; store.set("reedly.found", found); store.set("reedly.blogs", blogs); drawList(); }));
   }
+  const reset = document.createElement("button"); reset.className = "row"; reset.style.width = "100%"; reset.style.color = "var(--soft)";
+  reset.textContent = "Forget seen photos (" + viewed.length + ")";
+  reset.onclick = () => { viewed = []; viewedSet.clear(); store.set("reedly.seen", viewed); drawList(); };
+  els.list.append(reset);
 }
 document.getElementById("addForm").onsubmit = e => {
   e.preventDefault();
   const v = document.getElementById("addName").value.trim().toLowerCase().replace(/^https?:\/\//, "").replace(/\.tumblr\.com.*$/, "").replace(/^(www\.)?tumblr\.com\//, "").replace(/[^a-z0-9-]/g, "");
-  if (v && !blogs.includes(v)) { blogs = [v, ...blogs]; store.set("reedly.blogs", blogs); }
+  if (v && !blogs.includes(v)) { blogs = [v, ...blogs]; blocked = blocked.filter(b => b !== v); found = found.filter(b => b !== v); store.set("reedly.blogs", blogs); store.set("reedly.blocked", blocked); store.set("reedly.found", found); }
   document.getElementById("addName").value = ""; drawList();
 };
 document.getElementById("manage").onclick = () => { drawList(); els.sheet.classList.add("open"); };
-document.getElementById("done").onclick = () => { els.sheet.classList.remove("open"); startFeed(ALL); };
+document.getElementById("done").onclick = () => { els.sheet.classList.remove("open"); startFeed(); };
 els.sheet.onclick = e => { if (e.target === els.sheet) document.getElementById("done").click(); };
-document.getElementById("shuffle").onclick = () => startFeed(ALL);
+document.getElementById("shuffle").onclick = () => startFeed();
 
-startFeed(ALL);
+startFeed();
 }
 </script>
 </body>
