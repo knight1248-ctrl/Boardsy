@@ -82,6 +82,7 @@ header{position:fixed;inset:0 0 auto;z-index:5;padding-top:env(safe-area-inset-t
 </div>
 
 <script>
+window.onerror = (m, src, line) => { const d = document.createElement("div"); d.style.cssText = "position:fixed;left:12px;right:12px;bottom:12px;z-index:99;padding:12px;border-radius:12px;background:#3a0d0d;color:#fff;font:13px/1.4 monospace"; d.textContent = "Reedly error: " + m + " (line " + line + ")"; document.body.append(d); };
 {
 // ---- Sources -------------------------------------------------------------
 // Your blogs. Reedly mixes all of them, plus similar blogs it finds through reblogs.
@@ -343,7 +344,7 @@ function addCard(it) {
   const img = document.createElement("img"); img.className = "main"; img.alt = "Photo from " + it.blog; img.referrerPolicy = "no-referrer"; img.decoding = "async"; img.dataset.src = it.img;
   const back = document.createElement("img"); back.className = "back"; back.alt = ""; back.setAttribute("aria-hidden", "true"); back.referrerPolicy = "no-referrer";
   img.onload = () => { img.classList.add("on"); back.src = img.src; back.classList.add("on"); };
-  img.onerror = () => slide.remove();
+  img.onerror = () => { slide.remove(); note("photo failed: " + (it.img.split("/")[2] || "")); if (!els.feed.querySelector(".slide, .note")) els.feed.innerHTML = '<div class="note"><div>Photos aren\'t loading.<pre id="status"></pre></div></div>', note("photo failed: " + (it.img.split("/")[2] || "")); };
   const fade = document.createElement("div"); fade.className = "fade";
   const meta = document.createElement("div"); meta.className = "meta";
   const b = document.createElement("b"); b.textContent = it.blog;
