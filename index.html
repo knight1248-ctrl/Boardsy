@@ -103,6 +103,7 @@ body.full .slide{padding-top:calc(env(safe-area-inset-top) + 10px)}
 .cmp .lab{position:absolute;bottom:8px;padding:3px 9px;border-radius:10px;background:rgba(0,0,0,.6);font-size:12px;font-weight:700}
 .labrow{display:flex;align-items:center;gap:8px;margin:0 6px 22px;color:var(--soft);font-size:13px}
 .labrow span{flex:1}
+#labAll:disabled{opacity:.6}
 .labrow button{height:40px;padding:0 16px;border-radius:20px;background:var(--tif);color:var(--onTif);font-weight:800}
 #labView[hidden],#svSharpRow[hidden],#svCheck[hidden],#savedView[hidden]{display:none}
 #svCanvas{width:100%;height:auto;display:block;border-radius:10px;margin-bottom:10px}
@@ -220,6 +221,8 @@ html.night .tab[aria-pressed=true]{background:rgba(129,216,208,.16)}
 <section id="labView" hidden aria-label="AI enhance lab">
   <h2>AI enhance lab</h2>
   <p>Try AI upscaling on a few photos. Drag the line to compare before and after. Nothing changes unless you tap Keep.</p>
+  <div class="svbtns"><button id="labAll">Enhance all saved photos</button></div>
+  <p id="labAllStatus"></p>
   <div class="svbtns"><button id="labRand">Try 3 saved photos</button><button id="labPick">Try a photo</button></div>
   <input type="file" id="labFile" accept="image/*" hidden>
   <p id="labStatus"></p>
@@ -786,6 +789,7 @@ function showView(v) {
   view = v; els.status.hidden = v !== "status"; els.favView.hidden = v !== "favs"; document.getElementById("savedView").hidden = v !== "saved";
   document.getElementById("savedBtn").setAttribute("aria-pressed", v === "saved");
   document.getElementById("labView").hidden = v !== "lab"; document.getElementById("labBtn").setAttribute("aria-pressed", v === "lab");
+  if (v === "lab") labAllStatus();
   if (v === "saved") drawSavedView();
   document.getElementById("statusBtn").setAttribute("aria-pressed", v === "status");
   document.getElementById("favBtn").setAttribute("aria-pressed", v === "favs");
@@ -1164,6 +1168,45 @@ async function labTry(items) {
   try { await lock?.release(); } catch {}
   labBusy = false;
 }
+// Enhance every saved photo, one at a time. Each one is saved as soon as it's done, so stopping or closing Reedly loses nothing: tap again to carry on.
+let allRun = false;
+async function labCount() { try { const a = await idb("readonly", st => st.getAll()); return [a.length, a.filter(r => r.hd === 2).length]; } catch { return [0, 0]; } }
+async function labAllStatus() {
+  const [n, done] = await labCount(), btn = document.getElementById("labAll"), p = document.getElementById("labAllStatus");
+  if (allRun) return;
+  btn.textContent = !n ? "Enhance all saved photos" : done >= n ? "All saved photos are enhanced ✓" : done ? "Continue enhancing (" + (n - done).toLocaleString() + " left)" : "Enhance all " + n.toLocaleString() + " saved photos";
+  btn.disabled = !n || done >= n;
+  p.textContent = n ? done.toLocaleString() + " of " + n.toLocaleString() + " enhanced. Keep Reedly open while it works; plugged in is best." : "";
+}
+document.getElementById("labAll").onclick = async () => {
+  const btn = document.getElementById("labAll"), p = document.getElementById("labAllStatus");
+  if (allRun) { allRun = false; btn.textContent = "Stopping…"; return; }
+  if (labBusy) return;
+  allRun = labBusy = true; btn.textContent = "Stop";
+  let lock = null; const wake = async () => { try { lock = await navigator.wakeLock?.request("screen"); } catch {} };
+  await wake(); const onVis = () => { if (document.visibilityState === "visible" && allRun) wake(); }; document.addEventListener("visibilitychange", onVis);
+  try {
+    await srLoad(t => p.textContent = t);
+    const keys = (await idb("readonly", st => st.getAll())).filter(r => r.hd !== 2).map(r => r.k);
+    const [n] = await labCount(); let doneNow = 0, t0 = performance.now();
+    for (const k of keys) {
+      if (!allRun) break;
+      if (document.visibilityState !== "visible") { await new Promise(r => { const f = () => { if (document.visibilityState === "visible" || !allRun) { document.removeEventListener("visibilitychange", f); r(); } }; document.addEventListener("visibilitychange", f); }); if (!allRun) break; }
+      try {
+        const r = await savedGet(k); if (!r?.blob || r.hd === 2) continue;
+        const out = await srRun(await srSource(r.blob, r.hd === 1));
+        const blob = await new Promise(res => out.after.toBlob(res, "image/jpeg", 0.92));
+        await idb("readwrite", st => st.put({ ...r, blob, hd: 2 }));
+      } catch (e) { note("enhance: " + e.message); }
+      doneNow++;
+      const each = (performance.now() - t0) / doneNow / 1000, left = keys.length - doneNow, eta = left * each;
+      p.textContent = "Enhancing… " + (n - left).toLocaleString() + " of " + n.toLocaleString() + " done · about " + (eta > 5400 ? (eta / 3600).toFixed(1) + " hours" : Math.max(1, Math.round(eta / 60)) + " min") + " left (" + each.toFixed(1) + " s each on the " + srEngine + "). Keep Reedly open.";
+      await new Promise(r => setTimeout(r, 20));
+    }
+  } catch (e) { p.textContent = "AI enhance didn't work here: " + e.message; }
+  document.removeEventListener("visibilitychange", onVis); try { await lock?.release(); } catch {}
+  allRun = labBusy = false; labAllStatus();
+};
 document.getElementById("labBtn").onclick = () => showView(view === "lab" ? "feed" : "lab");
 document.getElementById("labRand").onclick = async () => {
   let all = []; try { all = await idb("readonly", st => st.getAll()); } catch {}
