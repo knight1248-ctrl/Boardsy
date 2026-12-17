@@ -91,7 +91,20 @@ body.full .slide{padding-top:calc(env(safe-area-inset-top) + 10px)}
 .svbtns button:first-child{background:var(--tif);color:var(--onTif)}
 #svZip{background:#2a2a2a!important;color:#fff!important}
 #svCheck{background:#1b1b1b;border-radius:16px;padding:12px 6px 2px;margin-bottom:18px}
-#svSharpRow[hidden],#svCheck[hidden],#savedView[hidden]{display:none}
+#labView{position:fixed;inset:0;z-index:4;overflow-y:auto;background:var(--bg);padding:calc(env(safe-area-inset-top) + var(--bar) + 12px) max(10px,env(safe-area-inset-right)) calc(env(safe-area-inset-bottom) + var(--nav) + 16px) max(10px,env(safe-area-inset-left))}
+#labView h2{font-size:20px;margin:4px 6px 2px}
+#labView p{color:var(--soft);font-size:14px;margin:0 6px 12px}
+.cmp{position:relative;margin:0 6px 6px;border-radius:12px;overflow:hidden;background:#000;touch-action:pan-y;user-select:none}
+.cmp img{display:block;width:100%;height:auto;pointer-events:none}
+.cmp .bef{position:absolute;inset:0;overflow:hidden}
+.cmp .bef img{width:auto;height:100%;max-width:none}
+.cmp .line{position:absolute;top:0;bottom:0;width:2px;background:#fff;box-shadow:0 0 6px rgba(0,0,0,.6)}
+.cmp .knob{position:absolute;top:50%;width:36px;height:36px;margin:-18px 0 0 -17px;border-radius:50%;background:#fff;color:#111;display:grid;place-items:center;font-weight:800;font-size:13px}
+.cmp .lab{position:absolute;bottom:8px;padding:3px 9px;border-radius:10px;background:rgba(0,0,0,.6);font-size:12px;font-weight:700}
+.labrow{display:flex;align-items:center;gap:8px;margin:0 6px 22px;color:var(--soft);font-size:13px}
+.labrow span{flex:1}
+.labrow button{height:40px;padding:0 16px;border-radius:20px;background:var(--tif);color:var(--onTif);font-weight:800}
+#labView[hidden],#svSharpRow[hidden],#svCheck[hidden],#savedView[hidden]{display:none}
 #svCanvas{width:100%;height:auto;display:block;border-radius:10px;margin-bottom:10px}
 .svlegend{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:12px;color:var(--soft);margin:0 6px 10px}
 .svlegend span::before{content:"";display:inline-block;width:11px;height:11px;border-radius:3px;margin-right:5px;vertical-align:-1px;border:2px solid}
@@ -204,6 +217,14 @@ html.night .tab[aria-pressed=true]{background:rgba(129,216,208,.16)}
   <div class="tools"><button id="testAll">Load every source now</button></div>
   <div id="groups"></div>
 </section>
+<section id="labView" hidden aria-label="AI enhance lab">
+  <h2>AI enhance lab</h2>
+  <p>Try AI upscaling on a few photos. Drag the line to compare before and after. Nothing changes unless you tap Keep.</p>
+  <div class="svbtns"><button id="labRand">Try 3 saved photos</button><button id="labPick">Try a photo</button></div>
+  <input type="file" id="labFile" accept="image/*" hidden>
+  <p id="labStatus"></p>
+  <div id="labOut"></div>
+</section>
 <section id="savedView" hidden aria-label="Saved photos">
   <h2 id="svTitle">Saved photos</h2>
   <p>Photos cut from your screenshots. They stay on this phone. <span id="svStore"></span></p>
@@ -233,6 +254,7 @@ html.night .tab[aria-pressed=true]{background:rgba(129,216,208,.16)}
 <nav id="tabs" aria-label="Reedly">
   <button class="tab" id="home" aria-label="Home" aria-pressed="true"><svg viewBox="0 0 24 24"><path d="M4 10.5 12 4l8 6.5V20a1 1 0 0 1-1 1h-4.5v-6h-5v6H5a1 1 0 0 1-1-1z"/></svg></button>
   <button class="tab" id="savedBtn" aria-label="Saved photos" aria-pressed="false"><svg viewBox="0 0 24 24"><rect x="3.5" y="4.5" width="17" height="15" rx="3"/><circle cx="9" cy="10" r="1.8"/><path d="m4 17 5-4.5 4 3.5 3-2.5 4 3.5"/></svg></button>
+  <button class="tab" id="labBtn" aria-label="AI enhance lab" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M12 3l1.8 4.7L18.5 9.5l-4.7 1.8L12 16l-1.8-4.7L5.5 9.5l4.7-1.8zM19 15l.9 2.1 2.1.9-2.1.9L19 21l-.9-2.1-2.1-.9 2.1-.9z"/></svg></button>
   <button class="tab" id="statusBtn" aria-label="Status" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M3 12h4l3-8 4 16 3-8h4"/></svg></button>
   <button class="tab me" id="manage" aria-label="Blogs" aria-pressed="false"><svg class="crest" viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="32" r="32" fill="#0B3B38"/><circle cx="32" cy="32" r="26" fill="none" stroke="#E6C88A" stroke-width="1.6"/><circle cx="32" cy="32" r="23" fill="none" stroke="#81D8D0" stroke-width="0.9"/><text x="32" y="32" dy="0.35em" text-anchor="middle" font-family="Georgia,'Times New Roman',FreeSerif,serif" font-size="34" fill="#81D8D0">R</text></svg></button>
 </nav>
@@ -763,6 +785,7 @@ let view = "feed";
 function showView(v) {
   view = v; els.status.hidden = v !== "status"; els.favView.hidden = v !== "favs"; document.getElementById("savedView").hidden = v !== "saved";
   document.getElementById("savedBtn").setAttribute("aria-pressed", v === "saved");
+  document.getElementById("labView").hidden = v !== "lab"; document.getElementById("labBtn").setAttribute("aria-pressed", v === "lab");
   if (v === "saved") drawSavedView();
   document.getElementById("statusBtn").setAttribute("aria-pressed", v === "status");
   document.getElementById("favBtn").setAttribute("aria-pressed", v === "favs");
@@ -1072,6 +1095,84 @@ document.getElementById("svTestFile").onchange = async e => {
   svTest = f; document.getElementById("svCheck").hidden = false; document.getElementById("svCheck").scrollIntoView({ behavior: "smooth" });
 };
 document.getElementById("savedBtn").onclick = () => showView(view === "saved" ? "feed" : "saved");
+
+// ---- AI enhance lab: Real-ESRGAN (general x4v3, BSD licence) run on the phone with ONNX Runtime ----
+const ORT = "https://cdn.jsdelivr.net/npm/onnxruntime-web@1.31.1/dist/";
+let srSess = null, srEngine = "";
+async function srLoad(say) {
+  if (srSess) return srSess;
+  if (!window.ort) { say("Loading the AI engine…"); await new Promise((res, rej) => { const t = document.createElement("script"); t.src = ORT + "ort.min.js"; t.onload = res; t.onerror = () => rej(new Error("couldn't load the AI engine")); document.head.append(t); }); }
+  ort.env.wasm.wasmPaths = ORT;
+  say("Loading the AI model (5 MB, once)…");
+  if (navigator.gpu) try { srSess = await ort.InferenceSession.create("x4.onnx", { executionProviders: ["webgpu"] }); srEngine = "phone's graphics chip"; return srSess; } catch {}
+  srSess = await ort.InferenceSession.create("x4.onnx", { executionProviders: ["wasm"] }); srEngine = "phone's processor (slower)"; return srSess;
+}
+// Upscales a canvas 4x. Input is kept to 480 px on its long side, so the result is up to about 1,900 px.
+async function srRun(cv) {
+  const s = Math.min(1, 480 / Math.max(cv.width, cv.height)), w = Math.round(cv.width * s), h = Math.round(cv.height * s);
+  const c = document.createElement("canvas"); c.width = w; c.height = h; const g = c.getContext("2d", { willReadFrequently: true }); g.drawImage(cv, 0, 0, w, h);
+  const px = g.getImageData(0, 0, w, h).data, n = w * h, inp = new Float32Array(3 * n);
+  for (let i = 0; i < n; i++) { inp[i] = px[i * 4] / 255; inp[n + i] = px[i * 4 + 1] / 255; inp[2 * n + i] = px[i * 4 + 2] / 255; }
+  const r = await srSess.run({ input: new ort.Tensor("float32", inp, [1, 3, h, w]) }), o = r.output, d = await o.getData(), W = o.dims[3], H = o.dims[2], N = W * H;
+  const out = document.createElement("canvas"); out.width = W; out.height = H; const og = out.getContext("2d"), id = og.createImageData(W, H), q = id.data;
+  for (let i = 0; i < N; i++) { q[i * 4] = d[i] * 255; q[i * 4 + 1] = d[N + i] * 255; q[i * 4 + 2] = d[2 * N + i] * 255; q[i * 4 + 3] = 255; }
+  og.putImageData(id, 0, 0); o.dispose?.(); return { before: c, after: out };
+}
+// Saved photos were already doubled and sharpened; the AI works best from the original size, so halve those first.
+async function srSource(blob, hd) {
+  const im = await createImageBitmap(blob), s = hd ? 0.5 : 1, c = document.createElement("canvas");
+  c.width = Math.round(im.width * s); c.height = Math.round(im.height * s); c.getContext("2d").drawImage(im, 0, 0, c.width, c.height); return c;
+}
+function compare(before, after) {
+  const box = document.createElement("div"); box.className = "cmp";
+  const a = document.createElement("img"); a.src = after; a.alt = "After AI enhance";
+  const bw = document.createElement("div"); bw.className = "bef"; const b = document.createElement("img"); b.src = before; b.alt = "Before"; bw.append(b);
+  const line = document.createElement("div"); line.className = "line"; const knob = document.createElement("div"); knob.className = "knob"; knob.textContent = "⇆"; line.append(knob);
+  const l1 = document.createElement("span"); l1.className = "lab"; l1.style.left = "8px"; l1.textContent = "Before";
+  const l2 = document.createElement("span"); l2.className = "lab"; l2.style.right = "8px"; l2.textContent = "After";
+  box.append(a, bw, line, l1, l2);
+  const set = f => { f = Math.max(0, Math.min(1, f)); bw.style.width = f * 100 + "%"; line.style.left = "calc(" + f * 100 + "% - 1px)"; b.style.width = box.clientWidth + "px"; };
+  a.onload = () => set(0.5);
+  let drag = false;
+  box.addEventListener("pointerdown", e => { drag = true; box.setPointerCapture(e.pointerId); set((e.clientX - box.getBoundingClientRect().left) / box.clientWidth); });
+  box.addEventListener("pointermove", e => { if (drag) set((e.clientX - box.getBoundingClientRect().left) / box.clientWidth); });
+  box.addEventListener("pointerup", () => drag = false); box.addEventListener("pointercancel", () => drag = false);
+  return box;
+}
+let labBusy = false;
+async function labTry(items) {
+  if (labBusy) return; labBusy = true;
+  const st = document.getElementById("labStatus"), out = document.getElementById("labOut"), say = t => st.textContent = t;
+  let lock = null; try { lock = await navigator.wakeLock?.request("screen"); } catch {}
+  try {
+    await srLoad(say);
+    for (let i = 0; i < items.length; i++) {
+      const it = items[i]; say("Enhancing " + (i + 1) + " of " + items.length + " on the " + srEngine + "…");
+      await new Promise(r => setTimeout(r, 50));
+      const src = await srSource(it.blob, it.hd), t0 = performance.now(), r = await srRun(src), ms = performance.now() - t0;
+      const before = document.createElement("canvas"); before.width = r.after.width; before.height = r.after.height;
+      const bg = before.getContext("2d"); bg.imageSmoothingQuality = "high"; bg.drawImage(r.before, 0, 0, before.width, before.height);
+      const wrap = document.createElement("div");
+      wrap.append(compare(before.toDataURL("image/jpeg", .9), r.after.toDataURL("image/jpeg", .92)));
+      const row = document.createElement("div"); row.className = "labrow";
+      const info = document.createElement("span"); info.textContent = r.before.width + "×" + r.before.height + " → " + r.after.width + "×" + r.after.height + " px in " + (ms / 1000).toFixed(1) + " s"; row.append(info);
+      if (it.k) { const keep = document.createElement("button"); keep.textContent = "Keep"; keep.onclick = async () => { const blob = await new Promise(res => r.after.toBlob(res, "image/jpeg", 0.92)); const old = await savedGet(it.k); await idb("readwrite", st => st.put({ ...old, blob, hd: 2 })); keep.textContent = "Kept ✓"; keep.disabled = true; }; row.append(keep); }
+      wrap.append(row); out.prepend(wrap);
+    }
+    say("Done on the " + srEngine + ". Newest at the top.");
+  } catch (e) { say("AI enhance didn't work here: " + e.message); }
+  try { await lock?.release(); } catch {}
+  labBusy = false;
+}
+document.getElementById("labBtn").onclick = () => showView(view === "lab" ? "feed" : "lab");
+document.getElementById("labRand").onclick = async () => {
+  let all = []; try { all = await idb("readonly", st => st.getAll()); } catch {}
+  all = all.filter(r => r.hd !== 2);
+  if (!all.length) { document.getElementById("labStatus").textContent = "No saved photos yet. Use Try a photo instead."; return; }
+  labTry(shuffle(all).slice(0, 3).map(r => ({ k: r.k, blob: r.blob, hd: r.hd === 1 })));
+};
+document.getElementById("labPick").onclick = () => document.getElementById("labFile").click();
+document.getElementById("labFile").onchange = e => { const f = e.target.files[0]; e.target.value = ""; if (f) labTry([{ k: null, blob: f, hd: false }]); };
 
 // ---- Taps on a photo: tap opens it full size, double-tap hearts it, hold opens a menu ----
 const HEART_SVG = '<svg viewBox="0 0 24 24"><path d="M12 20.5 4.3 13a4.9 4.9 0 0 1 7-7l.7.7.7-.7a4.9 4.9 0 0 1 7 7z"/></svg>';
