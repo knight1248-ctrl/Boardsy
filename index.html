@@ -83,6 +83,19 @@ body.full .slide{padding-top:calc(env(safe-area-inset-top) + 10px)}
 #toast{position:fixed;left:50%;bottom:calc(env(safe-area-inset-bottom) + var(--nav) + 16px);z-index:30;transform:translate(-50%,20px);max-width:calc(100% - 32px);padding:10px 16px;border-radius:20px;background:#f4f4f4;color:#111;font-size:14px;font-weight:600;opacity:0;pointer-events:none;transition:opacity .2s,transform .2s;text-align:center}
 #toast.on{opacity:1;transform:translate(-50%,0)}
 #favView{position:fixed;inset:0;z-index:4;overflow-y:auto;background:var(--bg);padding:calc(env(safe-area-inset-top) + var(--bar) + 12px) max(10px,env(safe-area-inset-right)) calc(env(safe-area-inset-bottom) + var(--nav) + 16px) max(10px,env(safe-area-inset-left))}
+#savedView{position:fixed;inset:0;z-index:4;overflow-y:auto;background:var(--bg);padding:calc(env(safe-area-inset-top) + var(--bar) + 12px) max(10px,env(safe-area-inset-right)) calc(env(safe-area-inset-bottom) + var(--nav) + 16px) max(10px,env(safe-area-inset-left))}
+#savedView h2{font-size:20px;margin:4px 6px 2px}
+#savedView p{color:var(--soft);font-size:14px;margin:0 6px 12px}
+.svbtns{display:flex;gap:8px;margin:0 6px 14px}
+.svbtns button{flex:1;height:44px;border-radius:22px;background:#2a2a2a;font-weight:700;font-size:14px}
+.svbtns button:first-child{background:var(--tif);color:var(--onTif)}
+#svCheck{background:#1b1b1b;border-radius:16px;padding:12px 6px 2px;margin-bottom:18px}
+#svCheck[hidden],#savedView[hidden]{display:none}
+#svCanvas{width:100%;height:auto;display:block;border-radius:10px;margin-bottom:10px}
+.svlegend{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:12px;color:var(--soft);margin:0 6px 10px}
+.svlegend span::before{content:"";display:inline-block;width:11px;height:11px;border-radius:3px;margin-right:5px;vertical-align:-1px;border:2px solid}
+.svlegend .k::before{border-color:#4ade80}.svlegend .d::before{border-color:#60a5fa}.svlegend .c::before{border-color:#fbbf24}.svlegend .o::before{border-color:#f87171}
+#svCrops{margin:0 6px 14px}
 #favView[hidden],#viewer[hidden],#menu[hidden]{display:none}
 #favView h2{font-size:20px;margin:4px 6px 2px}
 #favView p{color:var(--soft);font-size:14px;margin:0 6px 12px}
@@ -190,6 +203,22 @@ html.night .tab[aria-pressed=true]{background:rgba(129,216,208,.16)}
   <div class="tools"><button id="testAll">Load every source now</button></div>
   <div id="groups"></div>
 </section>
+<section id="savedView" hidden aria-label="Saved photos">
+  <h2 id="svTitle">Saved photos</h2>
+  <p>Photos cut from your screenshots. They stay on this phone.</p>
+  <div class="svbtns"><button id="svTest">Test a screenshot</button><button id="svImport">Import screenshots</button></div>
+  <input type="file" id="svTestFile" accept="image/*" hidden>
+  <div id="svCheck" hidden>
+    <div class="svlegend"><span class="k">Kept</span><span class="d">Already saved</span><span class="c">Cut off, comes in next shot</span><span class="o">Odd shape, skipped</span></div>
+    <canvas id="svCanvas"></canvas>
+    <p id="svSum"></p>
+    <div class="favs" id="svCrops"></div>
+    <div class="svbtns"><button id="svSave">Save these</button><button id="svDone">Done</button></div>
+  </div>
+  <p id="svHint"></p>
+  <div class="favs" id="svGrid"></div>
+  <div id="svMore"></div>
+</section>
 <section id="favView" hidden aria-label="Favorites"><h2 id="favTitle">Favorites</h2><p id="favNote"></p><div class="favs" id="favs"></div></section>
 <div id="viewer" hidden role="dialog" aria-label="Photo">
   <img id="vImg" alt="">
@@ -200,6 +229,7 @@ html.night .tab[aria-pressed=true]{background:rgba(129,216,208,.16)}
 <div id="toast" role="status" aria-live="polite"></div>
 <nav id="tabs" aria-label="Reedly">
   <button class="tab" id="home" aria-label="Home" aria-pressed="true"><svg viewBox="0 0 24 24"><path d="M4 10.5 12 4l8 6.5V20a1 1 0 0 1-1 1h-4.5v-6h-5v6H5a1 1 0 0 1-1-1z"/></svg></button>
+  <button class="tab" id="savedBtn" aria-label="Saved photos" aria-pressed="false"><svg viewBox="0 0 24 24"><rect x="3.5" y="4.5" width="17" height="15" rx="3"/><circle cx="9" cy="10" r="1.8"/><path d="m4 17 5-4.5 4 3.5 3-2.5 4 3.5"/></svg></button>
   <button class="tab" id="statusBtn" aria-label="Status" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M3 12h4l3-8 4 16 3-8h4"/></svg></button>
   <button class="tab me" id="manage" aria-label="Blogs" aria-pressed="false"><svg class="crest" viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="32" r="32" fill="#0B3B38"/><circle cx="32" cy="32" r="26" fill="none" stroke="#E6C88A" stroke-width="1.6"/><circle cx="32" cy="32" r="23" fill="none" stroke="#81D8D0" stroke-width="0.9"/><text x="32" y="32" dy="0.35em" text-anchor="middle" font-family="Georgia,'Times New Roman',FreeSerif,serif" font-size="34" fill="#81D8D0">R</text></svg></button>
 </nav>
@@ -416,7 +446,9 @@ async function idb(mode, fn) { const db = await openDB(); return new Promise((re
 const savedKeys = () => idb("readonly", st => st.getAllKeys());
 const savedGet = k => idb("readonly", st => st.get(k));
 // Finds the photo tiles in a screenshot: rows and columns of busy pixels between plain gutters and bars.
-function tiles(img) {
+function tiles(img) { const r = tileBoxes(img); return r.kept.map(([x, y, w, h]) => { const o = document.createElement("canvas"); o.width = w; o.height = h; o.getContext("2d").drawImage(r.c, x, y, w, h, 0, 0, w, h); return o; }); }
+// Where the photos are in a screenshot: kept boxes, plus rows dropped as cut off and boxes dropped as odd shapes.
+function tileBoxes(img) {
   const W = img.naturalWidth, H = img.naturalHeight, c = document.createElement("canvas"); c.width = W; c.height = H;
   const g = c.getContext("2d", { willReadFrequently: true }); g.drawImage(img, 0, 0);
   const px = g.getImageData(0, 0, W, H).data, lum = i => (px[i] * 3 + px[i + 1] * 6 + px[i + 2]) / 10;
@@ -426,13 +458,15 @@ function tiles(img) {
   // so a photo with a plain white background isn't mistaken for a gutter.
   let rows = runs(H, busyRow, W * 0.18);
   const full = Math.max(0, ...rows.map(([a, b]) => b - a));
+  const cutRows = rows.filter(([a, b]) => b - a < full * 0.92);
   rows = rows.filter(([a, b]) => b - a >= full * 0.92);   // a photo cut off at the screen edge comes whole in the next screenshot
   const ys = rows.flatMap(([a, b]) => { const o = []; for (let y = a; y < b; y += 4) o.push(y); return o; });
   const busyCol = x => { let s = 0, s2 = 0; for (const y of ys) { const v = lum((y * W + x) * 4); s += v; s2 += v * v; } const n = ys.length; return Math.sqrt(s2 / n - (s / n) ** 2) > 12; };
   const cols = ys.length ? runs(W, busyCol, W * 0.18) : [];
-  const cuts = [];
-  for (const [y0, y1] of rows) for (const [x0, x1] of cols) if ((y1 - y0) / (x1 - x0) < 2.5 && (x1 - x0) / (y1 - y0) < 2.5) cuts.push([x0, y0, x1 - x0, y1 - y0]);
-  return cuts.map(([x, y, w, h]) => { const o = document.createElement("canvas"); o.width = w; o.height = h; o.getContext("2d").drawImage(c, x, y, w, h, 0, 0, w, h); return o; });
+  const kept = [], odd = [];
+  for (const [y0, y1] of rows) for (const [x0, x1] of cols) ((y1 - y0) / (x1 - x0) < 2.5 && (x1 - x0) / (y1 - y0) < 2.5 ? kept : odd).push([x0, y0, x1 - x0, y1 - y0]);
+  const cut = cutRows.flatMap(([y0, y1]) => (cols.length ? cols : [[0, W]]).map(([x0, x1]) => [x0, y0, x1 - x0, y1 - y0]));
+  return { c, W, H, kept, odd, cut };
 }
 // A photo's fingerprint: 16x16 grey, each pixel above or below the average. The same photo in two screenshots matches.
 function fingerprint(cv) {
@@ -446,10 +480,11 @@ function fingerprint(cv) {
 }
 async function importShots(files) {
   const info = document.getElementById("savedInfo"); let added = 0, shots = 0, dup = 0;
+  const say = t => { info.textContent = t; if (view === "saved") document.getElementById("svHint").textContent = t; };
   const have = new Set(await savedKeys().catch(() => []));
   let lock = null; try { lock = await navigator.wakeLock?.request("screen"); } catch {}   // keeps the screen on while it works
   for (const f of files) {
-    shots++; info.textContent = "Cutting screenshot " + shots + " of " + files.length + "… " + added + " new photos, " + dup + " repeats skipped. Keep Reedly open.";
+    shots++; say("Cutting screenshot " + shots + " of " + files.length + "… " + added + " new photos, " + dup + " repeats skipped. Keep Reedly open.");
     try {
       const url = URL.createObjectURL(f), img = new Image(); img.src = url; await img.decode();
       for (const cv of tiles(img)) {
@@ -463,7 +498,9 @@ async function importShots(files) {
     } catch (e) { note("import: " + e.message); }
   }
   try { await lock?.release(); } catch {}
-  await drawSaved(); info.textContent += " · added " + added + ", skipped " + dup + " repeats"; startFeed();
+  await drawSaved(); info.textContent += " · added " + added + ", skipped " + dup + " repeats";
+  if (view === "saved") { await drawSavedView(); document.getElementById("svHint").textContent = "Done: added " + added + " photos from " + shots + " screenshots, skipped " + dup + " repeats."; }
+  startFeed();
 }
 async function drawSaved() { try { const n = (await savedKeys()).length; document.getElementById("savedInfo").textContent = "Saved photos: " + n.toLocaleString(); } catch { document.getElementById("savedInfo").textContent = "Saved photos: not available here"; } }
 function makeSaved() { const s = makeSource("Saved", false); s.saved = true; return s; }
@@ -694,7 +731,9 @@ function drawStatus() {
 // Views: the photos, Favorites, Status. Home goes back to the photos.
 let view = "feed";
 function showView(v) {
-  view = v; els.status.hidden = v !== "status"; els.favView.hidden = v !== "favs";
+  view = v; els.status.hidden = v !== "status"; els.favView.hidden = v !== "favs"; document.getElementById("savedView").hidden = v !== "saved";
+  document.getElementById("savedBtn").setAttribute("aria-pressed", v === "saved");
+  if (v === "saved") drawSavedView();
   document.getElementById("statusBtn").setAttribute("aria-pressed", v === "status");
   document.getElementById("favBtn").setAttribute("aria-pressed", v === "favs");
   document.getElementById("home").setAttribute("aria-pressed", v === "feed");
@@ -710,7 +749,7 @@ function goHome() {
 }
 document.getElementById("home").onclick = goHome;
 document.querySelector(".bar h1").onclick = goHome;
-document.getElementById("addTop").onclick = () => { document.getElementById("manage").click(); document.getElementById("importFile").click(); };
+document.getElementById("addTop").onclick = () => { showView("saved"); document.getElementById("importFile").click(); };
 document.getElementById("statusBtn").onclick = () => showView(view === "status" ? "feed" : "status");
 document.getElementById("favBtn").onclick = () => showView(view === "favs" ? "feed" : "favs");
 // Tries every source once, so you can see at a glance which ones load.
@@ -874,6 +913,75 @@ document.getElementById("restoreFile").onchange = async e => {
   try { const n = await restoreBackup(f); info.textContent = "Restored, with " + n + " hearts. Reloading…"; setTimeout(() => location.reload(), 1200); }
   catch (err) { info.textContent = err.message.startsWith("That") ? err.message : "Couldn't read that file: " + err.message; }
 };
+
+// ---- Saved tab: every photo cut from your screenshots, and a test that shows how a screenshot gets cut ----
+const svUrls = [];
+let svAll = [], svShown = 0;
+async function drawSavedView() {
+  while (svUrls.length) URL.revokeObjectURL(svUrls.pop());
+  const grid = document.getElementById("svGrid"); grid.innerHTML = ""; svShown = 0;
+  try { svAll = (await idb("readonly", st => st.getAll())).sort((a, b) => b.at - a.at); }
+  catch { svAll = []; document.getElementById("svHint").textContent = "Saved photos aren't available in this browser."; return; }
+  document.getElementById("svTitle").textContent = "Saved photos" + (svAll.length ? " (" + svAll.length.toLocaleString() + ")" : "");
+  document.getElementById("svHint").textContent = svAll.length ? "Newest first. Tap to see one full size, hold to delete it." : "None yet. Tap Test a screenshot to see how one gets cut, or Import screenshots to add them.";
+  svPage();
+}
+function svPage() {
+  const grid = document.getElementById("svGrid");
+  for (const r of svAll.slice(svShown, svShown + 90)) {
+    const u = URL.createObjectURL(r.blob); svUrls.push(u);
+    const b = document.createElement("button"), im = document.createElement("img"); im.src = u; im.loading = "lazy"; im.alt = "Saved photo"; b.append(im);
+    let lp = 0, held = false;
+    b.onpointerdown = () => { held = false; lp = setTimeout(async () => { held = true; if (confirm("Delete this saved photo?")) { await idb("readwrite", st => st.delete(r.k)); svAll = svAll.filter(x => x !== r); b.remove(); document.getElementById("svTitle").textContent = "Saved photos (" + svAll.length.toLocaleString() + ")"; } }, 550); };
+    b.onpointerup = b.onpointercancel = b.onpointerleave = () => clearTimeout(lp);
+    b.oncontextmenu = e => e.preventDefault();
+    b.onclick = () => { if (!held) openViewer({ k: r.k, img: u, url: null, blog: "Saved", src: "Saved", tags: [], kind: "Saved" }, null); };
+    grid.append(b);
+  }
+  svShown += 90;
+  const more = document.getElementById("svMore"); more.innerHTML = "";
+  if (svShown < svAll.length) { const m = document.createElement("div"); m.style.height = "1px"; more.append(m); const o = new IntersectionObserver(es => { if (es[0].isIntersecting) { o.disconnect(); svPage(); } }); o.observe(m); }
+}
+let svTest = null;
+document.getElementById("svTest").onclick = () => document.getElementById("svTestFile").click();
+document.getElementById("svImport").onclick = () => document.getElementById("importFile").click();
+document.getElementById("svDone").onclick = () => { document.getElementById("svCheck").hidden = true; svTest = null; };
+document.getElementById("svSave").onclick = async () => {
+  if (!svTest) return; const f = svTest; document.getElementById("svCheck").hidden = true; svTest = null;
+  document.getElementById("svHint").textContent = "Saving…"; await importShots([f]);
+};
+document.getElementById("svTestFile").onchange = async e => {
+  const f = e.target.files[0]; e.target.value = ""; if (!f) return;
+  const url = URL.createObjectURL(f), img = new Image(); img.src = url;
+  try { await img.decode(); } catch { document.getElementById("svHint").textContent = "Couldn't open that picture."; return; }
+  const r = tileBoxes(img), have = new Set(await savedKeys().catch(() => []));
+  const cv = document.getElementById("svCanvas"), sc = Math.min(1, 900 / r.W); cv.width = Math.round(r.W * sc); cv.height = Math.round(r.H * sc);
+  const g = cv.getContext("2d"); g.drawImage(img, 0, 0, cv.width, cv.height); g.fillStyle = "rgba(0,0,0,.35)"; g.fillRect(0, 0, cv.width, cv.height);
+  const crops = document.getElementById("svCrops"); crops.innerHTML = "";
+  let n = 0, rep = 0;
+  const box = (b, color, dash, label) => {
+    const [x, y, w, h] = b.map(v => v * sc);
+    g.drawImage(img, b[0], b[1], b[2], b[3], x, y, w, h);
+    g.setLineDash(dash); g.lineWidth = 4; g.strokeStyle = color; g.strokeRect(x + 2, y + 2, w - 4, h - 4); g.setLineDash([]);
+    if (label) { g.fillStyle = color; g.fillRect(x + 6, y + 6, 30, 24); g.fillStyle = "#111"; g.font = "bold 16px sans-serif"; g.textAlign = "center"; g.fillText(label, x + 21, y + 24); }
+  };
+  for (const b of r.cut) box(b, "#fbbf24", [10, 8]);
+  for (const b of r.odd) box(b, "#f87171", [10, 8]);
+  for (const b of r.kept) {
+    const t = document.createElement("canvas"); t.width = b[2]; t.height = b[3]; t.getContext("2d").drawImage(r.c, b[0], b[1], b[2], b[3], 0, 0, b[2], b[3]);
+    const dup = have.has("s" + fingerprint(t)); dup ? rep++ : n++;
+    box(b, dup ? "#60a5fa" : "#4ade80", [], String(n + rep));
+    const tb = document.createElement("button"); t.style.cssText = "width:100%;height:100%;object-fit:cover"; const u = t.toDataURL("image/jpeg", .8), im = document.createElement("img"); im.src = u; im.alt = "Crop " + (n + rep); tb.append(im);
+    if (dup) tb.style.outline = "3px solid #60a5fa";
+    tb.onclick = () => openViewer({ k: "test", img: u, url: null, blog: "Test crop", src: "Saved", tags: [], kind: "Saved" }, null);
+    crops.append(tb);
+  }
+  URL.revokeObjectURL(url);
+  document.getElementById("svSum").textContent = r.kept.length + " photos found: " + n + " new, " + rep + " already saved" + (r.cut.length ? ", " + r.cut.length + " cut off at the edge" : "") + (r.odd.length ? ", " + r.odd.length + " odd shapes skipped" : "") + ". Nothing is saved until you tap Save these.";
+  document.getElementById("svSave").disabled = !n;
+  svTest = f; document.getElementById("svCheck").hidden = false; document.getElementById("svCheck").scrollIntoView({ behavior: "smooth" });
+};
+document.getElementById("savedBtn").onclick = () => showView(view === "saved" ? "feed" : "saved");
 
 // ---- Taps on a photo: tap opens it full size, double-tap hearts it, hold opens a menu ----
 const HEART_SVG = '<svg viewBox="0 0 24 24"><path d="M12 20.5 4.3 13a4.9 4.9 0 0 1 7-7l.7.7.7-.7a4.9 4.9 0 0 1 7 7z"/></svg>';
