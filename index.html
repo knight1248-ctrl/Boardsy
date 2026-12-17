@@ -209,7 +209,9 @@ const textOf = p => [...(p.tags || []), p["regular-title"] || "", p["photo-capti
 
 // ---- Are.na: public mood boards found by search, read with a plain fetch ----
 const ARENA_Q = ["old money", "quiet luxury", "luxury lifestyle", "supercars", "classic cars", "architecture", "interior design", "luxury homes", "yachts", "fashion editorial", "haute couture", "watches"];
-let arena = store.get("reedly.arena", { at: 0, boards: [] });
+// Boards about screens, not the real thing (websites, apps, fonts), are skipped.
+const OFF_TOPIC = /\b(web|website|websites|ui|ux|app|apps|interface|typography|type|font|fonts|graphic|logo|branding|poster|css|code|dashboard)\b/i;
+let arena = store.get("reedly.arena2", { at: 0, boards: [] });
 let useArena = store.get("reedly.useArena", true);
 const fetchT = (url, ms = 12000) => { const c = new AbortController(), t = setTimeout(() => c.abort(), ms); return fetch(url, { signal: c.signal }).finally(() => clearTimeout(t)); };
 async function arenaBoards() {
@@ -221,13 +223,13 @@ async function arenaBoards() {
       const r = await fetchT("https://api.are.na/v2/search/channels?per=6&q=" + encodeURIComponent(q));
       if (!r.ok) throw new Error("status " + r.status);
       const d = await r.json();
-      const list = (d.channels || []).filter(c => c.status !== "private" && c.length >= 20 && !NO.test(c.title || "") && !BAD_NAME.test(c.slug || ""));
+      const list = (d.channels || []).filter(c => c.status !== "private" && c.length >= 20 && !NO.test(c.title || "") && !BAD_NAME.test(c.slug || "") && !OFF_TOPIC.test(c.title || ""));
       for (const c of list.slice(0, 3)) if (!boards.some(b => b.slug === c.slug)) boards.push({ slug: c.slug, title: c.title, length: c.length });
       note("are.na \"" + q + "\": " + list.length + " boards");
       mark("search: " + q, "Are.na search", list.length ? "ok" : "bad", { msg: list.length + " boards" });
     } catch (e) { note("are.na \"" + q + "\": " + e.message); mark("search: " + q, "Are.na search", "bad", { msg: e.message }); }
   }
-  if (boards.length) { arena = { at: Date.now(), boards }; store.set("reedly.arena", arena); }
+  if (boards.length) { arena = { at: Date.now(), boards }; store.set("reedly.arena2", arena); }
   return boards;
 }
 function makeArena(b) { const s = makeSource("are.na · " + b.title, false); s.arena = b.slug; s.total = b.length; return s; }
