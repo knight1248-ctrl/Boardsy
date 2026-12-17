@@ -90,7 +90,7 @@ body.full .slide{padding-top:calc(env(safe-area-inset-top) + 10px)}
 .svbtns button{flex:1;height:44px;border-radius:22px;background:#2a2a2a;font-weight:700;font-size:14px}
 .svbtns button:first-child{background:var(--tif);color:var(--onTif)}
 #svCheck{background:#1b1b1b;border-radius:16px;padding:12px 6px 2px;margin-bottom:18px}
-#svCheck[hidden],#savedView[hidden]{display:none}
+#svSharpRow[hidden],#svCheck[hidden],#savedView[hidden]{display:none}
 #svCanvas{width:100%;height:auto;display:block;border-radius:10px;margin-bottom:10px}
 .svlegend{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:12px;color:var(--soft);margin:0 6px 10px}
 .svlegend span::before{content:"";display:inline-block;width:11px;height:11px;border-radius:3px;margin-right:5px;vertical-align:-1px;border:2px solid}
@@ -207,6 +207,7 @@ html.night .tab[aria-pressed=true]{background:rgba(129,216,208,.16)}
   <h2 id="svTitle">Saved photos</h2>
   <p>Photos cut from your screenshots. They stay on this phone.</p>
   <div class="svbtns"><button id="svTest">Test a screenshot</button><button id="svImport">Import screenshots</button></div>
+  <div class="svbtns" id="svSharpRow" hidden><button id="svSharp">Sharpen my earlier saved photos</button></div>
   <input type="file" id="svTestFile" accept="image/*" hidden>
   <div id="svCheck" hidden>
     <div class="svlegend"><span class="k">Kept</span><span class="d">Already saved</span><span class="c">Cut off, comes in next shot</span><span class="o">Odd shape, skipped</span></div>
@@ -372,6 +373,8 @@ function redditPhotos(p) {
 
 // Every photo in a post: photo posts, photosets, and pictures inside newer "regular" posts.
 const okUrl = u => /^https:\/\/\d+\.media\.tumblr\.com\//.test(u || "") && !/\.(gifv|mp4|mov)(\?|$)/i.test(u);
+// Tumblr keeps a larger copy (up to 2048 wide) of newer photos; ask for it, and fall back if there is none.
+const bigOf = u => /media\.tumblr\.com\//.test(u || "") && /\/s\d+x\d+(_c\d)?\//.test(u) ? u.replace(/\/s\d+x\d+(_c\d)?\//, "/s2048x3072/") : u;
 function photosOf(p) {
   const out = [];
   if (p.photos?.length) for (const ph of p.photos) out.push(ph["photo-url-1280"]);
@@ -433,7 +436,7 @@ async function fillArena(src) {
     const k = hash(img.replace(/\?.*$/, ""));
     if (viewedSet.has(k) || queued.has(k)) continue;
     queued.add(k); fresh++;
-    src.buf.push({ img, k, url: "https://www.are.na/block/" + b.id, blog: src.blog, src: src.blog, arena: src.arena, tags: [], kind: "Are.na" });
+    src.buf.push({ img, k, url: "https://www.are.na/block/" + b.id, blog: src.blog, src: src.blog, arena: src.arena, tags: [], kind: "Are.na", big: b.image?.original?.url || null });
   }
   if (src.tried.size >= pages) src.start = src.total;
   note(src.blog + ": " + (d.contents?.length ?? 0) + " blocks, " + fresh + " new photos");
@@ -468,6 +471,22 @@ function tileBoxes(img) {
   const cut = cutRows.flatMap(([y0, y1]) => (cols.length ? cols : [[0, W]]).map(([x0, x1]) => [x0, y0, x1 - x0, y1 - y0]));
   return { c, W, H, kept, odd, cut };
 }
+// Makes a small crop look crisper: doubles it with smooth scaling, then sharpens edges (an unsharp mask).
+// It can't invent detail that the screenshot never had, but it takes away most of the blur.
+function enhance(cv) {
+  const s = Math.min(2, 1400 / Math.max(cv.width, cv.height)); if (s <= 1) return cv;
+  const W = Math.round(cv.width * s), H = Math.round(cv.height * s), o = document.createElement("canvas"); o.width = W; o.height = H;
+  const g = o.getContext("2d", { willReadFrequently: true }); g.imageSmoothingEnabled = true; g.imageSmoothingQuality = "high"; g.drawImage(cv, 0, 0, W, H);
+  const id = g.getImageData(0, 0, W, H), d = id.data, src = new Uint8ClampedArray(d), amt = 0.55, row = W * 4;
+  for (let y = 1; y < H - 1; y++) for (let x = 1; x < W - 1; x++) {
+    const i = y * row + x * 4;
+    for (let c = 0; c < 3; c++) {
+      const blur = (src[i + c] * 4 + src[i - 4 + c] * 2 + src[i + 4 + c] * 2 + src[i - row + c] * 2 + src[i + row + c] * 2 + src[i - row - 4 + c] + src[i - row + 4 + c] + src[i + row - 4 + c] + src[i + row + 4 + c]) / 16;
+      d[i + c] = src[i + c] + (src[i + c] - blur) * amt;
+    }
+  }
+  g.putImageData(id, 0, 0); return o;
+}
 // A photo's fingerprint: 16x16 grey, each pixel above or below the average. The same photo in two screenshots matches.
 function fingerprint(cv) {
   const t = document.createElement("canvas"); t.width = t.height = 16; const g = t.getContext("2d", { willReadFrequently: true });
@@ -488,11 +507,11 @@ async function importShots(files) {
     try {
       const url = URL.createObjectURL(f), img = new Image(); img.src = url; await img.decode();
       for (const cv of tiles(img)) {
-        const blob = await new Promise(r => cv.toBlob(r, "image/jpeg", 0.88));
         const k = "s" + fingerprint(cv);
         if (have.has(k)) { dup++; continue; }
         have.add(k);
-        await idb("readwrite", st => st.put({ k, blob, at: Date.now() })); added++;
+        const blob = await new Promise(r => enhance(cv).toBlob(r, "image/jpeg", 0.92));
+        await idb("readwrite", st => st.put({ k, blob, at: Date.now(), hd: 1 })); added++;
       }
       URL.revokeObjectURL(url);
     } catch (e) { note("import: " + e.message); }
@@ -674,10 +693,11 @@ function addCard(it, before) {
   const a = document.createElement("div"); a.className = "card"; a.tabIndex = 0; a.setAttribute("role", "button"); a.setAttribute("aria-label", "Photo from " + it.blog + ". Double-tap to heart, hold for more.");
   if (heartSet.has(it.k)) a.classList.add("liked");
   if (it.kind === "Saved") a.classList.add("fit");   // small square crops show whole
-  const img = document.createElement("img"); img.className = "main"; img.alt = "Photo from " + it.blog; img.referrerPolicy = "no-referrer"; img.decoding = "async"; img.dataset.src = it.img;
+  const img = document.createElement("img"); img.className = "main"; img.alt = "Photo from " + it.blog; img.referrerPolicy = "no-referrer"; img.decoding = "async"; img.dataset.src = it.kind === "Saved" ? it.img : bigOf(it.img);
   const back = document.createElement("img"); back.className = "back"; back.alt = ""; back.setAttribute("aria-hidden", "true"); back.referrerPolicy = "no-referrer";
   img.onload = () => { img.classList.add("on"); back.src = img.src; back.classList.add("on"); };
-  img.onerror = () => { slide.remove(); note("photo failed: " + (it.img.split("/")[2] || "")); if (!els.feed.querySelector(".slide, .note")) els.feed.innerHTML = '<div class="note"><div>Photos aren\'t loading.<pre id="status"></pre></div></div>', note("photo failed: " + (it.img.split("/")[2] || "")); };
+  img.onerror = () => { if (img.src && img.src !== it.img && it.kind !== "Saved") { img.src = it.img; return; }
+    slide.remove(); note("photo failed: " + (it.img.split("/")[2] || "")); if (!els.feed.querySelector(".slide, .note")) els.feed.innerHTML = '<div class="note"><div>Photos aren\'t loading.<pre id="status"></pre></div></div>', note("photo failed: " + (it.img.split("/")[2] || "")); };
   const fade = document.createElement("div"); fade.className = "fade";
   const meta = document.createElement("div"); meta.className = "meta";
   const b = document.createElement("b"); b.textContent = it.blog;
@@ -923,6 +943,8 @@ async function drawSavedView() {
   try { svAll = (await idb("readonly", st => st.getAll())).sort((a, b) => b.at - a.at); }
   catch { svAll = []; document.getElementById("svHint").textContent = "Saved photos aren't available in this browser."; return; }
   document.getElementById("svTitle").textContent = "Saved photos" + (svAll.length ? " (" + svAll.length.toLocaleString() + ")" : "");
+  const old = svAll.filter(r => !r.hd).length; document.getElementById("svSharpRow").hidden = !old;
+  document.getElementById("svSharp").textContent = "Sharpen my " + old.toLocaleString() + " earlier saved photos";
   document.getElementById("svHint").textContent = svAll.length ? "Newest first. Tap to see one full size, hold to delete it." : "None yet. Tap Test a screenshot to see how one gets cut, or Import screenshots to add them.";
   svPage();
 }
@@ -943,6 +965,21 @@ function svPage() {
   if (svShown < svAll.length) { const m = document.createElement("div"); m.style.height = "1px"; more.append(m); const o = new IntersectionObserver(es => { if (es[0].isIntersecting) { o.disconnect(); svPage(); } }); o.observe(m); }
 }
 let svTest = null;
+document.getElementById("svSharp").onclick = async () => {
+  const btn = document.getElementById("svSharp"), hint = document.getElementById("svHint"), todo = svAll.filter(r => !r.hd); btn.disabled = true;
+  let lock = null; try { lock = await navigator.wakeLock?.request("screen"); } catch {}
+  let n = 0;
+  for (const r of todo) {
+    try {
+      const im = await createImageBitmap(r.blob), cv = document.createElement("canvas"); cv.width = im.width; cv.height = im.height; cv.getContext("2d").drawImage(im, 0, 0);
+      const blob = await new Promise(res => enhance(cv).toBlob(res, "image/jpeg", 0.92));
+      await idb("readwrite", st => st.put({ ...r, blob, hd: 1 }));
+    } catch {}
+    if (++n % 10 === 0 || n === todo.length) hint.textContent = "Sharpening " + n.toLocaleString() + " of " + todo.length.toLocaleString() + "… keep Reedly open.";
+  }
+  try { await lock?.release(); } catch {}
+  btn.disabled = false; await drawSavedView(); hint.textContent = "Done: sharpened " + n.toLocaleString() + " photos.";
+};
 document.getElementById("svTest").onclick = () => document.getElementById("svTestFile").click();
 document.getElementById("svImport").onclick = () => document.getElementById("importFile").click();
 document.getElementById("svDone").onclick = () => { document.getElementById("svCheck").hidden = true; svTest = null; };
@@ -971,7 +1008,7 @@ document.getElementById("svTestFile").onchange = async e => {
     const t = document.createElement("canvas"); t.width = b[2]; t.height = b[3]; t.getContext("2d").drawImage(r.c, b[0], b[1], b[2], b[3], 0, 0, b[2], b[3]);
     const dup = have.has("s" + fingerprint(t)); dup ? rep++ : n++;
     box(b, dup ? "#60a5fa" : "#4ade80", [], String(n + rep));
-    const tb = document.createElement("button"); t.style.cssText = "width:100%;height:100%;object-fit:cover"; const u = t.toDataURL("image/jpeg", .8), im = document.createElement("img"); im.src = u; im.alt = "Crop " + (n + rep); tb.append(im);
+    const tb = document.createElement("button"); const u = enhance(t).toDataURL("image/jpeg", .9), im = document.createElement("img"); im.src = u; im.alt = "Crop " + (n + rep); tb.append(im);
     if (dup) tb.style.outline = "3px solid #60a5fa";
     tb.onclick = () => openViewer({ k: "test", img: u, url: null, blog: "Test crop", src: "Saved", tags: [], kind: "Saved" }, null);
     crops.append(tb);
@@ -1017,7 +1054,7 @@ function toggleHeart(it, slide) {
     if (view === "favs") drawFavs();
     return false;
   }
-  hearts.unshift({ k: it.k, img: it.kind === "Saved" ? null : it.img, url: it.url, blog: it.blog, src: it.src, saved: it.kind === "Saved", at: Date.now() });
+  hearts.unshift({ k: it.k, img: it.kind === "Saved" ? null : it.img, big: it.big || null, url: it.url, blog: it.blog, src: it.src, saved: it.kind === "Saved", at: Date.now() });
   if (hearts.length > 3000) hearts.length = 3000;
   heartSet.add(it.k); store.set("reedly.hearts", hearts); card?.classList.add("liked");
   if (it.src && it.src !== "Saved") { love[it.src] = (love[it.src] || 0) + 1; store.set("reedly.love", love); }
@@ -1119,7 +1156,9 @@ function vClamp() { const mx = (V.s - 1) * innerWidth / 2, my = (V.s - 1) * inne
 function vHeartBtn() { const on = heartSet.has(V.it?.k); document.getElementById("vHeart").classList.toggle("on", on); document.getElementById("vHeartTxt").textContent = on ? "Hearted" : "Heart"; }
 function openViewer(it, slide) {
   V.it = it; V.slide = slide; V.s = 1; V.x = V.y = 0; vApply();
-  vImg.src = it.img; vImg.alt = "Photo from " + it.blog; vImg.referrerPolicy = "no-referrer";
+  const big = it.big || (it.kind === "Saved" ? it.img : bigOf(it.img));
+  vImg.onerror = () => { if (vImg.src !== it.img) vImg.src = it.img; };
+  vImg.src = big; vImg.alt = "Photo from " + it.blog; vImg.referrerPolicy = "no-referrer";
   document.getElementById("vName").textContent = it.blog;
   document.getElementById("vOpen").style.visibility = it.url ? "visible" : "hidden";
   vHeartBtn(); viewer.hidden = false;
