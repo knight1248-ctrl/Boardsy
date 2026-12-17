@@ -147,7 +147,10 @@ function mark(name, group, state, extra = {}) { const r = stat.get(name) || { gr
 function note(msg) { log.push(msg); const el = document.getElementById("status"); if (el) el.textContent = log.slice(-6).join("\n"); }
 // One script at a time, so a reply without the callback can't be mixed up with another blog's.
 let parallel = false;   // turns on after the first reply comes through its own callback
-function tumblr(blog, start) { if (parallel) return tumblrOne(blog, start); const p = chain.then(() => tumblrOne(blog, start)); chain = p.catch(() => {}); return p; }
+let inFlight = 0; const waiting = [];
+const slot = () => inFlight < 4 ? (inFlight++, Promise.resolve()) : new Promise(r => waiting.push(r)).then(() => { inFlight++; });
+const free = () => { inFlight--; const n = waiting.shift(); if (n) n(); };
+function tumblr(blog, start) { if (parallel) return slot().then(() => tumblrOne(blog, start)).finally(free); const p = chain.then(() => tumblrOne(blog, start)); chain = p.catch(() => {}); return p; }
 function tumblrOne(blog, start) {
   return new Promise((resolve, reject) => {
     const cb = "reedlyCb" + (++seq), s = document.createElement("script");
@@ -250,7 +253,7 @@ async function fillArena(src) {
 
 // ---- Feed: blogs page on their own; each next photo comes from a random blog ----
 const queued = new Set();
-function makeSource(blog, isFound, sub) { return { blog, isFound, sub, start: 0, total: Infinity, buf: [], busy: false, dead: false, first: true, tried: new Set(), sort: SORTS[Math.floor(Math.random() * SORTS.length)], after: null }; }
+function makeSource(blog, isFound, sub) { return { blog, isFound, sub, fails: 0, retryAt: 0, start: 0, total: Infinity, buf: [], busy: false, dead: false, first: true, tried: new Set(), sort: SORTS[Math.floor(Math.random() * SORTS.length)], after: null }; }
 async function fillReddit(src) {
   const d = await reddit(src.sub, src.sort, src.after);
   const posts = (d?.data?.children || []).map(c => c.data);
@@ -279,13 +282,19 @@ function nextStart(src) {
   let p; do p = Math.floor(Math.random() * pages); while (src.tried.has(p));
   return p * 20;
 }
+function failed(src, e) {
+  src.fails++;
+  note(src.blog + ": " + e.message + (src.fails < 3 ? " (will retry)" : ""));
+  if (src.fails >= 3) { src.dead = true; mark(src.blog, groupOf(src), "bad", { msg: e.message }); }
+  else { src.retryAt = Date.now() + 8000 * src.fails; mark(src.blog, groupOf(src), "busy", { msg: "retrying" }); setTimeout(() => { if (!els.status.hidden) drawStatus(); }, 8000 * src.fails + 100); }
+}
 const groupOf = src => src.arena ? "Are.na boards" : src.sub ? "Reddit" : src.isFound ? "Found blogs" : "Your blogs";
 async function fill(src) {
   if (src.busy || src.dead || src.start >= src.total) return;
   src.busy = true;
   const before = src.buf.length, r0 = stat.get(src.blog);
   mark(src.blog, groupOf(src), "busy");
-  if (src.arena) { try { await fillArena(src); mark(src.blog, groupOf(src), "ok", { photos: (r0?.photos || 0) + src.buf.length - before, msg: "" }); } catch (e) { src.dead = true; note(src.blog + ": " + e.message); mark(src.blog, groupOf(src), "bad", { msg: e.message }); } src.busy = false; return; }
+  if (src.arena) { try { await fillArena(src); src.fails = 0; mark(src.blog, groupOf(src), "ok", { photos: (r0?.photos || 0) + src.buf.length - before, msg: "" }); } catch (e) { failed(src, e); } src.busy = false; return; }
   if (src.sub) { try { await fillReddit(src); } catch (e) { src.dead = true; note("r/" + src.sub + ": " + e.message); } src.busy = false; return; }
   try {
     const d = await tumblr(src.blog, src.start);
@@ -307,7 +316,8 @@ async function fill(src) {
     if (!d.posts?.length) src.dead = true;
     note(src.blog + ": " + (d.posts?.length ?? 0) + " posts, " + fresh + " new photos");
     mark(src.blog, groupOf(src), "ok", { photos: (r0?.photos || 0) + fresh, msg: "" });
-  } catch (e) { src.dead = true; note(src.blog + ": " + e.message); mark(src.blog, groupOf(src), "bad", { msg: e.message }); }
+    src.fails = 0;
+  } catch (e) { failed(src, e); }
   src.busy = false;
 }
 function addFound(b) {
@@ -342,7 +352,7 @@ function pickReady(f) {
   return pool[Math.floor(Math.random() * pool.length)];
 }
 function toLoad(f, n) {
-  const empty = f.sources.filter(s => !s.buf.length && !s.busy && live(s));
+  const now = Date.now(), empty = f.sources.filter(s => !s.buf.length && !s.busy && live(s) && s.retryAt <= now);
   const mine = empty.filter(s => !s.isFound && !s.arena), theirs = empty.filter(s => s.isFound), boards = empty.filter(s => s.arena);
   return shuffle([...shuffle(mine).slice(0, n), ...(Math.random() < 0.5 ? shuffle(boards).slice(0, 1) : []), ...(Math.random() < 0.3 ? shuffle(theirs).slice(0, 1) : [])]).slice(0, n);
 }
@@ -421,7 +431,7 @@ function drawStatus() {
       const row = document.createElement("div"); row.className = "src";
       const dot = document.createElement("i"); dot.className = r.state;
       const n = document.createElement("span"); n.textContent = name;
-      const m = document.createElement("em"); m.textContent = r.state === "bad" ? r.msg : r.state === "ok" ? (g === "Are.na search" ? r.msg : r.photos + " photos") : LABEL[r.state];
+      const m = document.createElement("em"); m.textContent = r.state === "bad" ? r.msg : r.state === "ok" ? (g === "Are.na search" ? r.msg : r.photos + " photos") : r.msg === "retrying" ? "retrying…" : LABEL[r.state];
       row.append(dot, n, m); box.append(row);
     }
     groups.append(box);
@@ -436,8 +446,12 @@ document.getElementById("statusBtn").onclick = e => {
 document.getElementById("testAll").onclick = async () => {
   if (!feed) return;
   if (useArena) { arena.at = 0; const bs = await arenaBoards(); for (const b of bs) if (!feed.sources.some(x => x.arena === b.slug)) { const x = makeArena(b); feed.sources.push(x); mark(x.blog, "Are.na boards", "wait"); } }
-  const todo = feed.sources.filter(x => !x.busy && !x.dead && !(stat.get(x.blog)?.state === "ok"));
-  for (let i = 0; i < todo.length; i += 6) await Promise.all(todo.slice(i, i + 6).map(fill));
+  for (let round = 0; round < 3; round++) {
+    const todo = feed.sources.filter(x => !x.busy && !x.dead && !(stat.get(x.blog)?.state === "ok"));
+    if (!todo.length) break;
+    for (let i = 0; i < todo.length; i += 3) await Promise.all(todo.slice(i, i + 3).map(x => { x.retryAt = 0; return fill(x); }));
+    if (round < 2) await new Promise(r => setTimeout(r, 6000));
+  }
   drawStatus();
 };
 
