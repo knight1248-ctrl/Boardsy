@@ -195,6 +195,8 @@ html.night .tab[aria-pressed=true]{background:rgba(129,216,208,.16)}
     <p>Add a Tumblr blog by its name. Saved on this phone.</p>
     <form class="add" id="addForm"><input id="addName" placeholder="blog name, e.g. overclassy" autocomplete="off" autocapitalize="none"><button>Add</button></form>
     <div class="row"><span>Your interests</span><button id="interestsBtn">Change</button></div>
+    <div class="row"><span id="backupInfo">Copy your setup to another phone</span><button id="backupBtn">Back up</button><button id="restoreBtn">Restore</button></div>
+    <input type="file" id="restoreFile" hidden>
     <div class="row"><span id="savedInfo">Saved photos</span><button id="importBtn">Import screenshots</button></div>
     <input type="file" id="importFile" accept="image/*" multiple hidden>
     <div id="list"></div>
@@ -807,6 +809,55 @@ function openPicker(again) {
   };
 }
 document.getElementById("pickClose").onclick = () => { document.getElementById("picker").hidden = true; };
+
+// ---- Backup: blogs, hearts, Favorites, taste and seen photos in one small file, to open on another phone ----
+const BK_KEYS = ["reedly.blogs", "reedly.found2", "reedly.blocked", "reedly.interests", "reedly.arenaQ", "reedly.allowArt", "reedly.arenaHidden", "reedly.hearts", "reedly.love", "reedly.likedTags", "reedly.seen"];
+async function gz(text, back) {
+  const st = new Blob([text]).stream().pipeThrough(back ? new DecompressionStream("gzip") : new CompressionStream("gzip"));
+  return back ? await new Response(st).text() : new Uint8Array(await new Response(st).arrayBuffer());
+}
+const toB64 = u8 => { let s = ""; for (let i = 0; i < u8.length; i += 32768) s += String.fromCharCode(...u8.subarray(i, i + 32768)); return btoa(s); };
+async function makeBackup() {
+  const data = {}; for (const k of BK_KEYS) { const v = store.get(k, null); if (v !== null) data[k] = v; }
+  const code = "REEDLY1:" + toB64(await gz(JSON.stringify({ at: Date.now(), data })));
+  const name = "Reedly backup " + new Date().toISOString().slice(0, 10) + ".txt", file = new File([code], name, { type: "text/plain" });
+  try { if (navigator.canShare?.({ files: [file] })) { await navigator.share({ files: [file], title: "Reedly backup" }); return "Shared. Open Reedly on the other phone, then Restore."; } }
+  catch (e) { if (e.name === "AbortError") return "Back up cancelled"; }
+  const a = document.createElement("a"); a.href = URL.createObjectURL(file); a.download = name; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+  return "Saved to Downloads: " + name;
+}
+// Restoring adds the backup to what this phone already has, so nothing here is lost.
+async function restoreBackup(f) {
+  const code = (await f.text()).trim();
+  if (!code.startsWith("REEDLY1:")) throw new Error("That isn't a Reedly backup file.");
+  const bin = Uint8Array.from(atob(code.slice(8)), c => c.charCodeAt(0));
+  const { data } = JSON.parse(await gz(bin, true));
+  const uni = (a, b) => [...new Set([...(a || []), ...(b || [])])];
+  const max = (a, b) => { const o = { ...(a || {}) }; for (const [k, v] of Object.entries(b || {})) o[k] = Math.max(o[k] || 0, v); return o; };
+  const g = k => store.get(k, null), blockedAll = uni(g("reedly.blocked"), data["reedly.blocked"]);
+  store.set("reedly.blocked", blockedAll);
+  store.set("reedly.blogs", uni(g("reedly.blogs") ?? DEFAULT_BLOGS, data["reedly.blogs"]).filter(b => !blockedAll.includes(b)));
+  store.set("reedly.found2", uni(g("reedly.found2"), data["reedly.found2"]).filter(b => !blockedAll.includes(b)));
+  for (const k of ["reedly.interests", "reedly.arenaQ", "reedly.arenaHidden", "reedly.seen"]) if (data[k] || g(k)) store.set(k, uni(g(k), data[k]));
+  if (data["reedly.allowArt"]) store.set("reedly.allowArt", true);
+  store.set("reedly.love", max(g("reedly.love"), data["reedly.love"])); store.set("reedly.likedTags", max(g("reedly.likedTags"), data["reedly.likedTags"]));
+  const hs = new Map(); for (const h of [...(g("reedly.hearts") || []), ...(data["reedly.hearts"] || [])]) if (!hs.has(h.k)) hs.set(h.k, h);
+  store.set("reedly.hearts", [...hs.values()].sort((a, b) => b.at - a.at).slice(0, 3000));
+  store.set("reedly.arena3", { at: 0, boards: [] });
+  for (const [flag] of ADDED) store.set(flag, true);
+  return (data["reedly.hearts"] || []).length;
+}
+document.getElementById("backupBtn").onclick = async () => {
+  const info = document.getElementById("backupInfo"); info.textContent = "Making your backup…";
+  try { info.textContent = await makeBackup(); } catch (e) { info.textContent = "Back up failed: " + e.message; }
+};
+document.getElementById("restoreBtn").onclick = () => document.getElementById("restoreFile").click();
+document.getElementById("restoreFile").onchange = async e => {
+  const f = e.target.files[0]; e.target.value = ""; if (!f) return;
+  const info = document.getElementById("backupInfo"); info.textContent = "Restoring…";
+  try { const n = await restoreBackup(f); info.textContent = "Restored, with " + n + " hearts. Reloading…"; setTimeout(() => location.reload(), 1200); }
+  catch (err) { info.textContent = err.message.startsWith("That") ? err.message : "Couldn't read that file: " + err.message; }
+};
 
 // ---- Taps on a photo: tap opens it full size, double-tap hearts it, hold opens a menu ----
 const HEART_SVG = '<svg viewBox="0 0 24 24"><path d="M12 20.5 4.3 13a4.9 4.9 0 0 1 7-7l.7.7.7-.7a4.9 4.9 0 0 1 7 7z"/></svg>';
