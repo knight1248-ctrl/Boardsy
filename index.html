@@ -224,7 +224,7 @@ html.night .tab[aria-pressed=true]{background:rgba(129,216,208,.16)}
 <div id="viewer" hidden role="dialog" aria-label="Photo">
   <img id="vImg" alt="">
   <div class="vbar vtop"><button class="vbtn" id="vClose" aria-label="Close"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button><span id="vName"></span></div>
-  <div class="vbar vbot"><button class="vbtn" id="vHeart" aria-label="Favorite"><svg viewBox="0 0 24 24"><path d="M12 20.5 4.3 13a4.9 4.9 0 0 1 7-7l.7.7.7-.7a4.9 4.9 0 0 1 7 7z"/></svg><b id="vHeartTxt">Heart</b></button><span></span><button class="vbtn" id="vOpen">Open post</button></div>
+  <div class="vbar vbot"><button class="vbtn" id="vHeart" aria-label="Favorite"><svg viewBox="0 0 24 24"><path d="M12 20.5 4.3 13a4.9 4.9 0 0 1 7-7l.7.7.7-.7a4.9 4.9 0 0 1 7 7z"/></svg><b id="vHeartTxt">Heart</b></button><button class="vbtn" id="vShare" aria-label="Share"><svg viewBox="0 0 24 24"><path d="M12 15V3M7 8l5-5 5 5M5 13v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6"/></svg></button><span></span><button class="vbtn" id="vOpen">Open post</button></div>
 </div>
 <div id="menu" hidden role="dialog" aria-modal="true"><div class="panel" id="menuPanel"></div></div>
 <div id="toast" role="status" aria-live="polite"></div>
@@ -1099,6 +1099,22 @@ async function moreLike(it, slide) {
   toast(picks.length ? picks.length + " more like it, up next" : "Hearted");
 }
 
+// ---- Share: the photo itself through the phone's share menu (Messages, Tumblr, anything), with the post link as credit ----
+async function sharePhoto(it) {
+  toast("Getting the photo ready…");
+  const name = "reedly-" + String(it.k || Date.now()).replace(/[^a-z0-9]/gi, "").slice(0, 16) + ".jpg";
+  let file = null;
+  for (const u of [it.big || (it.kind === "Saved" ? null : bigOf(it.img)), it.img].filter(Boolean)) {
+    try { const r = await fetch(u, { referrerPolicy: "no-referrer" }); if (!r.ok) continue; const b = await r.blob(); if (!b.type.startsWith("image/")) continue; file = new File([b], name, { type: b.type }); break; } catch {}
+  }
+  if (!file && it.kind === "Saved") try { const r = await savedGet(it.k); if (r?.blob) file = new File([r.blob], name, { type: r.blob.type || "image/jpeg" }); } catch {}
+  try {
+    if (file && navigator.canShare?.({ files: [file] })) { await navigator.share(it.url ? { files: [file], text: it.url } : { files: [file] }); return; }
+    if (!file && it.url && navigator.share) { await navigator.share({ url: it.url }); return; }
+  } catch (e) { if (e.name === "AbortError") return; }
+  if (file) { const a = document.createElement("a"); a.href = URL.createObjectURL(file); a.download = name; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000); toast("Saved to Downloads, share it from there"); }
+  else toast("This photo can't be shared from here. Try Open the post.");
+}
 // ---- Hold menu: heart, open the post, hide the blog ----
 function closeMenu() { document.getElementById("menu").hidden = true; }
 function openMenu(it, slide) {
@@ -1106,6 +1122,7 @@ function openMenu(it, slide) {
   const h = document.createElement("h2"); h.textContent = it.blog; p.append(h);
   const add = (label, fn, cls) => { const b = document.createElement("button"); b.textContent = label; if (cls) b.className = cls; b.onclick = () => { closeMenu(); fn(); }; p.append(b); };
   add(heartSet.has(it.k) ? "Remove from Favorites" : "♥  Heart it, and show more like it", () => { if (!heartSet.has(it.k)) burst(slide.querySelector(".card")); toggleHeart(it, slide); });
+  add("Share", () => sharePhoto(it));
   if (it.url) add("Open the post", () => window.open(it.url, "_blank", "noopener"));
   if (it.kind === "Saved") add("Delete this saved photo", () => deleteSaved(it, slide), "danger");
   else add("Not my taste · hide " + it.blog, () => hideSource(it, slide), "danger");
@@ -1167,6 +1184,7 @@ function openViewer(it, slide) {
 function closeViewer() { viewer.hidden = true; vImg.removeAttribute("src"); }
 addEventListener("popstate", () => { if (!viewer.hidden) closeViewer(); });
 document.getElementById("vClose").onclick = () => history.back();
+document.getElementById("vShare").onclick = () => V.it && sharePhoto(V.it);
 document.getElementById("vOpen").onclick = () => V.it?.url && window.open(V.it.url, "_blank", "noopener");
 document.getElementById("vHeart").onclick = () => { if (!V.it) return; toggleHeart(V.it, V.slide); vHeartBtn(); };
 const center = () => ({ x: innerWidth / 2, y: innerHeight / 2 });
