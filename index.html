@@ -279,7 +279,9 @@ html.night .tab[aria-pressed=true]{background:rgba(129,216,208,.16)}
 </div>
 
 <script>
-window.onerror = (m, src, line) => { const d = document.createElement("div"); d.style.cssText = "position:fixed;left:12px;right:12px;bottom:12px;z-index:99;padding:12px;border-radius:12px;background:#3a0d0d;color:#fff;font:13px/1.4 monospace"; d.textContent = "Reedly error: " + m + " (line " + line + ")"; document.body.append(d); };
+// Errors inside Tumblr's own replies show up as a bare "Script error." with no line: those are skipped already, so don't show them.
+// Real Reedly errors show for 8 seconds, then go away.
+window.onerror = (m, src, line) => { if (/^Script error\.?$/i.test(String(m)) || !line || (src && !src.startsWith(location.origin))) return true; const d = document.createElement("div"); setTimeout(() => d.remove(), 8000); d.onclick = () => d.remove(); d.style.cssText = "position:fixed;left:12px;right:12px;bottom:calc(env(safe-area-inset-bottom) + 84px);z-index:99;padding:12px;border-radius:12px;background:#3a0d0d;color:#fff;font:13px/1.4 monospace"; d.textContent = "Reedly error: " + m + " (line " + line + ")"; document.body.append(d); };
 {
 // ---- Sources -------------------------------------------------------------
 // Your blogs. Reedly mixes all of them, plus similar blogs it finds through reblogs.
