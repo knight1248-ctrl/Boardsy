@@ -6,7 +6,22 @@
 <meta name="theme-color" content="#81D8D0">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<title>Reedly</title>
+<title>Reedly · A picture-first feed of what you love</title>
+<meta name="description" content="A picture-first feed of what you love. Pick your interests, scroll one photo at a time, and heart what you like to see more of it.">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Reedly">
+<meta property="og:title" content="Reedly">
+<meta property="og:description" content="A picture-first feed of what you love">
+<meta property="og:url" content="https://knight1248-ctrl.github.io/Reedly/">
+<meta property="og:image" content="https://knight1248-ctrl.github.io/Reedly/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="The Reedly crest and name on dark teal">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Reedly">
+<meta name="twitter:description" content="A picture-first feed of what you love">
+<meta name="twitter:image" content="https://knight1248-ctrl.github.io/Reedly/og.png">
+<link rel="canonical" href="https://knight1248-ctrl.github.io/Reedly/">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="icon" href="icon-192.png">
@@ -137,6 +152,7 @@ body.full .slide{padding-top:calc(env(safe-area-inset-top) + 10px)}
 #splash.out{opacity:0;pointer-events:none}
 #splash svg{width:132px;height:132px;animation:rise .9s ease both}
 #splash b{font:400 40px/1 Georgia,"Times New Roman",serif;color:#81D8D0;letter-spacing:.06em;animation:rise .9s .15s ease both}
+#splash i{font:400 17px/1.3 Georgia,"Times New Roman",serif;font-style:normal;color:#cfe9e6;letter-spacing:.02em;margin-top:-10px;padding:0 24px;text-align:center;animation:rise .9s .3s ease both}
 @keyframes rise{from{opacity:0;transform:translateY(10px) scale(.96)}to{opacity:1;transform:none}}
 #tabs{position:fixed;left:max(14px,env(safe-area-inset-left));right:max(14px,env(safe-area-inset-right));bottom:calc(env(safe-area-inset-bottom) + 10px);z-index:6;height:60px;display:flex;gap:6px;padding:6px;border-radius:30px;background:var(--barBg);color:var(--barInk);box-shadow:0 6px 24px rgba(0,0,0,.45);transition:background .4s}
 .tab{flex:1;height:48px;border-radius:24px;display:grid;place-items:center;transition:background .2s}
@@ -151,7 +167,7 @@ html.night .tab[aria-pressed=true]{background:rgba(129,216,208,.16)}
 </style>
 </head>
 <body>
-<div id="splash" aria-hidden="true"><svg viewBox="0 0 64 64"><circle cx="32" cy="32" r="22" fill="none" stroke="#E6C88A" stroke-width="0.9"/><circle cx="32" cy="32" r="19.8" fill="none" stroke="#81D8D0" stroke-width="0.5"/><text x="32" y="32" dy="0.35em" text-anchor="middle" font-family="Georgia,'Times New Roman',FreeSerif,serif" font-size="29" fill="#81D8D0">R</text></svg><b>Reedly</b></div>
+<div id="splash" aria-hidden="true"><svg viewBox="0 0 64 64"><circle cx="32" cy="32" r="22" fill="none" stroke="#E6C88A" stroke-width="0.9"/><circle cx="32" cy="32" r="19.8" fill="none" stroke="#81D8D0" stroke-width="0.5"/><text x="32" y="32" dy="0.35em" text-anchor="middle" font-family="Georgia,'Times New Roman',FreeSerif,serif" font-size="29" fill="#81D8D0">R</text></svg><b>Reedly</b><i>A picture-first feed of what you love</i></div>
 <section id="picker" hidden aria-labelledby="pickTitle">
   <div class="pin">
     <button class="pclose" id="pickClose" aria-label="Close" hidden><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
