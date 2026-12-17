@@ -119,6 +119,20 @@ body.full .slide{padding-top:calc(env(safe-area-inset-top) + 10px)}
 .row span{flex:1;overflow:hidden;text-overflow:ellipsis}
 .row button{height:36px;padding:0 12px;border-radius:18px;border:1.5px solid #555;color:var(--soft);font-size:14px}
 .done{width:100%;margin-top:16px}
+#picker{position:fixed;inset:0;z-index:55;background:#0B3B38;color:#fff;display:flex;flex-direction:column}
+#picker[hidden]{display:none}
+.pin{flex:1;overflow-y:auto;padding:calc(env(safe-area-inset-top) + 40px) max(20px,env(safe-area-inset-right)) 20px max(20px,env(safe-area-inset-left));position:relative}
+#picker h2{font:400 34px/1.15 Georgia,"Times New Roman",serif;color:#81D8D0;margin-bottom:8px}
+#picker p{color:#cfe9e6;font-size:15px;margin-bottom:22px}
+.ptopics{display:flex;flex-wrap:wrap;gap:10px}
+.pchip{min-height:46px;padding:0 18px;border-radius:23px;border:1.5px solid #3d7a75;color:#e8f6f4;font-size:15px;font-weight:600}
+.pchip[aria-pressed=true]{background:#81D8D0;border-color:#81D8D0;color:#0B3B38}
+.pfoot{padding:14px max(20px,env(safe-area-inset-right)) calc(env(safe-area-inset-bottom) + 16px) max(20px,env(safe-area-inset-left));border-top:1px solid #1f5651}
+#pickGo{width:100%;height:52px;border-radius:26px;background:#81D8D0;color:#0B3B38;font-size:17px;font-weight:800}
+#pickGo:disabled{background:#2a5f5a;color:#8fb8b3}
+.pclose{position:absolute;top:calc(env(safe-area-inset-top) + 8px);right:12px;width:44px;height:44px;display:grid;place-items:center;color:#81D8D0}
+.pclose[hidden]{display:none}
+.pclose svg{width:22px;height:22px;stroke:currentColor;fill:none;stroke-width:2.2;stroke-linecap:round}
 #splash{position:fixed;inset:0;z-index:60;background:#0B3B38;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:22px;transition:opacity .5s ease}
 #splash.out{opacity:0;pointer-events:none}
 #splash svg{width:132px;height:132px;animation:rise .9s ease both}
@@ -138,6 +152,15 @@ html.night .tab[aria-pressed=true]{background:rgba(129,216,208,.16)}
 </head>
 <body>
 <div id="splash" aria-hidden="true"><svg viewBox="0 0 64 64"><circle cx="32" cy="32" r="22" fill="none" stroke="#E6C88A" stroke-width="0.9"/><circle cx="32" cy="32" r="19.8" fill="none" stroke="#81D8D0" stroke-width="0.5"/><text x="32" y="32" dy="0.35em" text-anchor="middle" font-family="Georgia,'Times New Roman',FreeSerif,serif" font-size="29" fill="#81D8D0">R</text></svg><b>Reedly</b></div>
+<section id="picker" hidden aria-labelledby="pickTitle">
+  <div class="pin">
+    <button class="pclose" id="pickClose" aria-label="Close" hidden><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+    <h2 id="pickTitle">What do you like?</h2>
+    <p id="pickNote"></p>
+    <div class="ptopics" id="pickTopics"></div>
+  </div>
+  <div class="pfoot"><button id="pickGo">Start my feed</button></div>
+</section>
 <header>
   <div class="bar">
     <button class="icon" id="addTop" aria-label="Import screenshots"><svg viewBox="0 0 24 24"><path d="M12 4v16M4 12h16"/></svg></button>
@@ -171,6 +194,7 @@ html.night .tab[aria-pressed=true]{background:rgba(129,216,208,.16)}
     <h2 id="sheetTitle">Blogs</h2>
     <p>Add a Tumblr blog by its name. Saved on this phone.</p>
     <form class="add" id="addForm"><input id="addName" placeholder="blog name, e.g. overclassy" autocomplete="off" autocapitalize="none"><button>Add</button></form>
+    <div class="row"><span>Your interests</span><button id="interestsBtn">Change</button></div>
     <div class="row"><span id="savedInfo">Saved photos</span><button id="importBtn">Import screenshots</button></div>
     <input type="file" id="importFile" accept="image/*" multiple hidden>
     <div id="list"></div>
@@ -190,6 +214,9 @@ const DEFAULT_BLOGS = ["blogmoderne", "arrogant-elegant", "hellomybombshells", "
   "thelavishsociety", "superior-luxxxury", "cknd", "azearr", "nxstyle"];
 const store = { get(k, d) { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch { return d; } },
   set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} } };
+// A phone that has never used Reedly picks its own interests first; yours already has a feed and skips that.
+const firstRun = !store.get("reedly.interests", null) && !store.get("reedly.seen", []).length && !store.get("reedly.hearts", []).length;
+const allowArt = store.get("reedly.allowArt", false);
 let blogs = store.get("reedly.blogs", DEFAULT_BLOGS);
 // Blogs added later reach phones that already have a saved list too (once; removing one later sticks).
 const ADDED = [["reedly.added1", ["blogmoderne", "arrogant-elegant", "hellomybombshells", "modelcoutureee"]]];
@@ -215,9 +242,10 @@ const known = () => new Set([...blogs, ...found, ...blocked]);
 const NO = /\b(nsfw|nude|nudity|naked|topless|porn|xxx|explicit|18\+|nsfw18|onlyfans)\b/i;
 // Found blogs whose names point at sex, gore or shock are never added.
 // Drawings, anime and cartoons are skipped everywhere; found blogs also lose posts tagged plain "art".
-const ART = /\b(illustrations?|illustrators?|drawings?|doodles?|sketch(es|book)?|digital art|traditional art|watercolou?rs?|gouache|anime|manga|fan ?art|chibi|kawaii|cartoons?|comics?|webtoon|character design|my art|my oc|ocs?|procreate|artists on tumblr|art ?blog|pixel art|furry)\b/i;
-const ART_FOUND = /\b(art|artwork|artist|painting)\b/i;
-const ART_NAME = /(illust|drawing|draws|doodle|sketch|anime|manga|fanart|chibi|kawaii|comic|toon|-art$|^art-|artblog|pixel)/i;
+const NEVER = /(?!)/;
+const ART = allowArt ? NEVER : /\b(illustrations?|illustrators?|drawings?|doodles?|sketch(es|book)?|digital art|traditional art|watercolou?rs?|gouache|anime|manga|fan ?art|chibi|kawaii|cartoons?|comics?|webtoon|character design|my art|my oc|ocs?|procreate|artists on tumblr|art ?blog|pixel art|furry)\b/i;
+const ART_FOUND = allowArt ? NEVER : /\b(art|artwork|artist|painting)\b/i;
+const ART_NAME = allowArt ? NEVER : /(illust|drawing|draws|doodle|sketch|anime|manga|fanart|chibi|kawaii|comic|toon|-art$|^art-|artblog|pixel)/i;
 const BAD_NAME = /(nsfw|nud|naked|porn|xxx|sex|tits|titty|boob|fuck|cum|slut|thot|lewd|horny|kink|fetish|onlyfan|18|xxx|choking|victim|gore|blood|feral|demon|monster|hentai|spicy)/i;
 
 // ---- Hearts: photos you double-tapped, and what they teach Reedly about your taste ----
@@ -316,8 +344,9 @@ const textOf = p => [...(p.tags || []), p["regular-title"] || "", p["photo-capti
 // Your taste, plus the Linxspiration look: minimal workspaces, flat lays, clean modern interiors, the modern gentleman.
 const ARENA_Q = ["old money", "quiet luxury", "luxury lifestyle", "supercars", "classic cars", "modern architecture", "interior design", "luxury homes", "yachts", "fashion editorial", "watches",
   "minimalist workspace", "desk setup", "flat lay", "minimal interior", "modern gentleman", "minimalist menswear", "everyday carry", "monochrome"];
+const arenaQ = store.get("reedly.arenaQ", ARENA_Q);
 // Boards about screens, not the real thing (websites, apps, fonts), are skipped.
-const OFF_TOPIC = /\b(web|website|websites|ui|ux|app|apps|interface|typography|type|font|fonts|graphic|logo|branding|poster|css|code|dashboard|illustration|illustrations|drawing|drawings|anime|manga|cartoon|cartoons|comics|sketchbook|character)\b/i;
+const OFF_TOPIC = new RegExp("\\b(web|website|websites|ui|ux|app|apps|interface|font|fonts|logo|branding|css|code|dashboard" + (allowArt ? "" : "|typography|type|graphic|poster|illustration|illustrations|drawing|drawings|anime|manga|cartoon|cartoons|comics|sketchbook|character") + ")\\b", "i");
 let arena = store.get("reedly.arena3", { at: 0, boards: [] });
 let useArena = store.get("reedly.useArena", true);
 let arenaHidden = store.get("reedly.arenaHidden", []);
@@ -326,7 +355,7 @@ async function arenaBoards() {
   const keep = bs => bs.filter(b => !arenaHidden.includes(b.slug));
   if (arena.boards.length && Date.now() - arena.at < 7 * 864e5) return keep(arena.boards);
   const boards = [];
-  for (const q of ARENA_Q) {
+  for (const q of arenaQ) {
     mark("search: " + q, "Are.na search", "busy");
     try {
       const r = await fetchT("https://api.are.na/v2/search/channels?per=6&q=" + encodeURIComponent(q));
@@ -532,7 +561,7 @@ function startFeed() {
   feed = { sources, count: 0, my };
   savedKeys().then(ks => { if (ks.length && feed?.my === my) feed.sources.push(makeSaved()); }).catch(() => {});
   for (const x of sources) if (!stat.has(x.blog)) mark(x.blog, groupOf(x), "wait");
-  if (useArena && arena.boards.length && Date.now() - arena.at < 7 * 864e5) for (const q of ARENA_Q) if (!stat.has("search: " + q)) mark("search: " + q, "Are.na search", "ok", { msg: "saved from earlier" });
+  if (useArena && arena.boards.length && Date.now() - arena.at < 7 * 864e5) for (const q of arenaQ) if (!stat.has("search: " + q)) mark("search: " + q, "Are.na search", "ok", { msg: "saved from earlier" });
   if (useArena) arenaBoards().then(bs => { if (feed?.my === my) for (const b of bs) { const x = makeArena(b); feed.sources.push(x); mark(x.blog, "Are.na boards", "wait"); } });
   queued.clear();
   els.feed.innerHTML = '<div class="note" id="loadingNote"><div>Loading photos…<pre id="status"></pre></div></div>'; els.feed.scrollTop = 0;
@@ -722,11 +751,62 @@ document.getElementById("addForm").onsubmit = e => {
   if (v && !blogs.includes(v)) { blogs = [v, ...blogs]; blocked = blocked.filter(b => b !== v); found = found.filter(b => b !== v); store.set("reedly.blogs", blogs); store.set("reedly.blocked", blocked); store.set("reedly.found2", found); }
   document.getElementById("addName").value = ""; drawList();
 };
+document.getElementById("interestsBtn").onclick = () => { els.sheet.classList.remove("open"); document.getElementById("manage").setAttribute("aria-pressed", "false"); openPicker(true); };
 document.getElementById("importBtn").onclick = () => document.getElementById("importFile").click();
 document.getElementById("importFile").onchange = e => { const fs = [...e.target.files]; e.target.value = ""; if (fs.length) importShots(fs); };
 document.getElementById("manage").onclick = () => { drawSaved(); drawList(); els.sheet.classList.add("open"); document.getElementById("manage").setAttribute("aria-pressed", "true"); };
 document.getElementById("done").onclick = () => { els.sheet.classList.remove("open"); document.getElementById("manage").setAttribute("aria-pressed", "false"); startFeed(); };
 els.sheet.onclick = e => { if (e.target === els.sheet) document.getElementById("done").click(); };
+
+
+// ---- Interests: what a new phone starts with. Blogs are Tumblr blogs; searches are Are.na. ----
+const TOPICS = [
+  { id: "luxury", name: "Luxury & old money", blogs: ["luxoffux", "subtleclassy", "overclassy", "livesunique", "thelavishsociety", "superior-luxxxury", "lavishlawyer", "viciousclass", "luxware", "wearevanity", "lustingupon", "glowust"], q: ["old money", "quiet luxury", "luxury lifestyle", "yachts"] },
+  { id: "cars", name: "Sports & luxury cars", blogs: ["automaniac-x", "envyavenue"], q: ["supercars", "classic cars", "porsche", "car photography"] },
+  { id: "f1", name: "F1 & racing", blogs: [], q: ["formula 1", "motorsport", "racing", "le mans"] },
+  { id: "architecture", name: "Architecture", blogs: ["cityrulers", "formlab", "europian"], q: ["modern architecture", "brutalism", "skyscrapers", "house design"] },
+  { id: "interiors", name: "Interiors & homes", blogs: ["ocea", "florial"], q: ["interior design", "minimal interior", "luxury homes"] },
+  { id: "fashion", name: "Women's fashion", blogs: ["blogmoderne", "arrogant-elegant", "modedamour", "modence", "chanelrohses", "adornstudio"], q: ["fashion editorial", "runway", "vintage fashion"] },
+  { id: "models", name: "Models & glamour", blogs: ["gorgeousfemininity", "hellomybombshells", "modelcoutureee", "miamlsunshine"], q: ["fashion photography", "portrait photography"] },
+  { id: "menswear", name: "Menswear", blogs: ["luxur-man", "thesixthduke", "nxstyle"], q: ["modern gentleman", "minimalist menswear", "tailoring"] },
+  { id: "watches", name: "Watches", blogs: [], q: ["watches", "horology"] },
+  { id: "minimal", name: "Minimal desks & gear", blogs: ["linxfilter", "cknd", "azearr", "kayabacot"], q: ["minimalist workspace", "desk setup", "flat lay", "everyday carry"] },
+  { id: "travel", name: "Travel", blogs: ["out-andabout"], q: ["travel photography", "beaches", "hotels"] },
+  { id: "nature", name: "Nature & landscapes", blogs: [], q: ["landscape photography", "mountains", "forest", "ocean"] },
+  { id: "food", name: "Food & drink", blogs: [], q: ["food photography", "restaurants", "coffee", "cocktails"] },
+  { id: "street", name: "Sneakers & streetwear", blogs: [], q: ["sneakers", "streetwear"] },
+  { id: "tech", name: "Tech & cameras", blogs: [], q: ["tech gear", "camera", "industrial design"] },
+  { id: "photo", name: "Photography", blogs: [], q: ["film photography", "street photography", "black and white photography"] },
+  { id: "fitness", name: "Fitness & sport", blogs: [], q: ["fitness", "athletes", "surfing"] },
+  { id: "art", name: "Art & illustration", blogs: [], q: ["illustration", "painting", "graphic design"] },
+];
+const MINE = ["luxury", "cars", "f1", "architecture", "interiors", "fashion", "models", "menswear", "watches", "minimal"];
+function openPicker(again) {
+  const pk = document.getElementById("picker"), box = document.getElementById("pickTopics"), go = document.getElementById("pickGo");
+  const chosen = new Set(store.get("reedly.interests", null) || (again ? MINE : []));
+  box.innerHTML = "";
+  for (const t of TOPICS) {
+    const b = document.createElement("button"); b.className = "pchip"; b.textContent = t.name; b.setAttribute("aria-pressed", chosen.has(t.id));
+    b.onclick = () => { chosen.has(t.id) ? chosen.delete(t.id) : chosen.add(t.id); b.setAttribute("aria-pressed", chosen.has(t.id)); go.disabled = !chosen.size; };
+    box.append(b);
+  }
+  document.getElementById("pickNote").textContent = again ? "Blogs you already have stay. New picks add theirs." : "Pick a few. Reedly starts your feed with these, then learns from your hearts.";
+  document.getElementById("pickClose").hidden = !again;
+  go.disabled = !chosen.size; pk.hidden = false;
+  go.onclick = () => {
+    const picks = TOPICS.filter(t => chosen.has(t.id)), gone = new Set(store.get("reedly.blocked", []));
+    const add = [...new Set(picks.flatMap(t => t.blogs))].filter(b => !gone.has(b));
+    const next = again ? [...new Set([...blogs, ...add])] : add;
+    store.set("reedly.blogs", next); store.set("reedly.interests", [...chosen]);
+    store.set("reedly.arenaQ", [...new Set(picks.flatMap(t => t.q))]);
+    store.set("reedly.allowArt", chosen.has("art"));
+    store.set("reedly.arena3", { at: 0, boards: [] });
+    for (const [flag] of ADDED) store.set(flag, true);
+    if (!again) { store.set("reedly.found2", []); store.set("reedly.blocked", []); }
+    location.reload();
+  };
+}
+document.getElementById("pickClose").onclick = () => { document.getElementById("picker").hidden = true; };
 
 // ---- Taps on a photo: tap opens it full size, double-tap hearts it, hold opens a menu ----
 const HEART_SVG = '<svg viewBox="0 0 24 24"><path d="M12 20.5 4.3 13a4.9 4.9 0 0 1 7-7l.7.7.7-.7a4.9 4.9 0 0 1 7 7z"/></svg>';
@@ -946,11 +1026,11 @@ function nightBar() {
 }
 nightBar(); setInterval(nightBar, 60000);
 
-startFeed();
+if (firstRun) openPicker(false); else startFeed();
 // Opening page: the crest and name, until the first photos are ready (at least 1.3 s, at most 4 s).
 { const t0 = Date.now(), sp = document.getElementById("splash");
   const go = () => { sp.classList.add("out"); setTimeout(() => sp.remove(), 600); };
-  const check = () => { const el = Date.now() - t0; if ((el > 1300 && (feed?.count || el > 4000)) ) go(); else setTimeout(check, 100); };
+  const check = () => { const el = Date.now() - t0; if (el > 1300 && (firstRun || feed?.count || el > 4000)) go(); else setTimeout(check, 100); };
   check(); }
 }
 </script>
