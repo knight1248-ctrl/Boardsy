@@ -110,7 +110,7 @@ window.onerror = (m, src, line) => { const d = document.createElement("div"); d.
 {
 // ---- Sources -------------------------------------------------------------
 // Your blogs. Reedly mixes all of them, plus similar blogs it finds through reblogs.
-const DEFAULT_BLOGS = ["luxoffux", "linxfilter", "subtleclassy", "overclassy", "automaniac-x", "envyavenue",
+const DEFAULT_BLOGS = ["blogmoderne", "arrogant-elegant", "hellomybombshells", "modelcoutureee", "luxoffux", "linxfilter", "subtleclassy", "overclassy", "automaniac-x", "envyavenue",
   "miamlsunshine", "livesunique", "thesixthduke", "gorgeousfemininity", "cityrulers", "onlythesexiestgirls", "europian",
   "modedamour", "out-andabout", "formlab", "florial", "ocea", "luxware", "lustingupon", "glowust", "chanelrohses", "noirvogue",
   "modence", "thestarandmoonandart", "kayabacot", "viciousclass", "lavishlawyer", "wearevanity", "luxur-man", "adornstudio",
@@ -118,6 +118,13 @@ const DEFAULT_BLOGS = ["luxoffux", "linxfilter", "subtleclassy", "overclassy", "
 const store = { get(k, d) { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch { return d; } },
   set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} } };
 let blogs = store.get("reedly.blogs", DEFAULT_BLOGS);
+// Blogs added later reach phones that already have a saved list too (once; removing one later sticks).
+const ADDED = [["reedly.added1", ["blogmoderne", "arrogant-elegant", "hellomybombshells", "modelcoutureee"]]];
+for (const [flag, list] of ADDED) if (!store.get(flag, false)) {
+  const gone = new Set(store.get("reedly.blocked", []));
+  blogs = [...list.filter(b => !blogs.includes(b) && !gone.has(b)), ...blogs];
+  store.set("reedly.blogs", blogs); store.set(flag, true);
+}
 const DEFAULT_SUBS = ["carporn", "spotted", "Porsche", "Ferrari", "F1Porn", "ArchitecturePorn", "RoomPorn", "MostBeautiful",
   "LuxuryHomes", "OldMoneyAesthetic", "Watches", "handbags", "malefashion"];
 let subs = [];   // Reddit blocks web apps from reading it, so it stays off
