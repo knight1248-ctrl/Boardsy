@@ -80,6 +80,7 @@ header{position:fixed;inset:0 0 auto;z-index:5;padding-top:env(safe-area-inset-t
 <header>
   <div class="bar">
     <h1>Reedly</h1>
+    <button class="icon" id="home" aria-label="Home"><svg viewBox="0 0 24 24"><path d="M3 11 12 3l9 8M5 9.5V21h5v-6h4v6h5V9.5"/></svg></button>
     <button class="icon" id="shuffle" aria-label="Shuffle"><svg viewBox="0 0 24 24"><path d="M16 3h5v5M4 20 21 3M21 16v5h-5M15 15l6 6M4 4l5 5"/></svg></button>
     <button class="icon" id="statusBtn" aria-label="Status" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M3 12h4l3-8 4 16 3-8h4"/></svg></button>
     <button class="icon" id="manage" aria-label="Blogs"><svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h10"/></svg></button>
@@ -545,6 +546,13 @@ function drawStatus() {
   }
   if (!rows.some(([, r]) => r.group.startsWith("Are.na")) && !useArena) groups.prepend(Object.assign(document.createElement("p"), { textContent: "Are.na is switched off in ☰." }));
 }
+// Home: back to the photos from Status or the ☰ sheet.
+function goHome() {
+  els.status.hidden = true; document.getElementById("statusBtn").setAttribute("aria-pressed", "false");
+  if (els.sheet.classList.contains("open")) document.getElementById("done").click();
+}
+document.getElementById("home").onclick = goHome;
+document.querySelector(".bar h1").onclick = goHome;
 document.getElementById("statusBtn").onclick = e => {
   const open = els.status.hidden; els.status.hidden = !open; e.currentTarget.setAttribute("aria-pressed", open);
   if (open) drawStatus();
