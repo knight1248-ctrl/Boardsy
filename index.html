@@ -23,7 +23,9 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
 header{position:fixed;inset:0 0 auto;z-index:5;padding-top:env(safe-area-inset-top);background:var(--barBg);color:var(--barInk);transition:transform .25s ease,background .4s}
 body.full header{transform:translateY(-100%)}
 .bar{height:var(--bar);display:flex;align-items:center;gap:4px;padding:0 max(8px,env(safe-area-inset-right)) 0 max(18px,env(safe-area-inset-left))}
-.bar h1{flex:1;font-size:22px;font-weight:800;letter-spacing:0}
+.bar h1{flex:1;font-size:22px;font-weight:800;letter-spacing:0;display:flex;align-items:center;gap:10px;cursor:pointer}
+.crest{flex:none;width:32px;height:32px}
+html.night .crest circle:first-child{fill:#081F1D}
 .icon{width:44px;height:44px;border-radius:50%;display:grid;place-items:center}
 .icon:focus-visible,.chip:focus-visible{outline:2px solid var(--barInk);outline-offset:2px}
 .icon[aria-pressed=true]{background:rgba(0,0,0,.12)}
@@ -120,7 +122,7 @@ body.full .slide{padding-top:calc(env(safe-area-inset-top) + 10px)}
 <body>
 <header>
   <div class="bar">
-    <h1>Reedly</h1>
+    <h1><svg class="crest" viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="32" r="32" fill="#0B3B38"/><circle cx="32" cy="32" r="26" fill="none" stroke="#E6C88A" stroke-width="1.6"/><circle cx="32" cy="32" r="23" fill="none" stroke="#81D8D0" stroke-width="0.9"/><text x="32" y="32" dy="0.35em" text-anchor="middle" font-family="Georgia,'Times New Roman',FreeSerif,serif" font-size="34" fill="#81D8D0">R</text></svg>Reedly</h1>
     <button class="icon" id="home" aria-label="Home"><svg viewBox="0 0 24 24"><path d="M3 11 12 3l9 8M5 9.5V21h5v-6h4v6h5V9.5"/></svg></button>
     <button class="icon" id="favBtn" aria-label="Favorites" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M12 20.5 4.3 13a4.9 4.9 0 0 1 7-7l.7.7.7-.7a4.9 4.9 0 0 1 7 7z"/></svg></button>
     <button class="icon" id="shuffle" aria-label="Shuffle"><svg viewBox="0 0 24 24"><path d="M16 3h5v5M4 20 21 3M21 16v5h-5M15 15l6 6M4 4l5 5"/></svg></button>
