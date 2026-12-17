@@ -13,17 +13,21 @@
 <meta name="apple-mobile-web-app-title" content="Reedly">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <style>
-:root{--bg:#111;--card:#262626;--ink:#fff;--soft:#c8c8c8;--tif:#81D8D0;--onTif:#0B3B38;--bar:56px;--chips:0px}
+:root{--bg:#111;--card:#262626;--ink:#fff;--soft:#c8c8c8;--tif:#81D8D0;--onTif:#0B3B38;--barBg:#81D8D0;--barInk:#0B3B38;--bar:56px;--chips:0px}
+html.night{--barBg:#0E3B38;--barInk:#81D8D0}
 *{box-sizing:border-box;min-width:0;margin:0}
 html,body{height:100%;overscroll-behavior:none;background:var(--bg);color:var(--ink);font:16px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow:hidden;-webkit-tap-highlight-color:transparent}
 button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
 @media (prefers-reduced-motion:reduce){*{scroll-behavior:auto!important;transition:none!important}}
 
-header{position:fixed;inset:0 0 auto;z-index:5;padding-top:env(safe-area-inset-top);background:var(--tif);color:var(--onTif)}
+header{position:fixed;inset:0 0 auto;z-index:5;padding-top:env(safe-area-inset-top);background:var(--barBg);color:var(--barInk);transition:transform .25s ease,background .4s}
+body.full header{transform:translateY(-100%)}
 .bar{height:var(--bar);display:flex;align-items:center;gap:4px;padding:0 max(8px,env(safe-area-inset-right)) 0 max(18px,env(safe-area-inset-left))}
 .bar h1{flex:1;font-size:22px;font-weight:800;letter-spacing:0}
 .icon{width:44px;height:44px;border-radius:50%;display:grid;place-items:center}
-.icon:focus-visible,.chip:focus-visible{outline:2px solid var(--onTif);outline-offset:2px}
+.icon:focus-visible,.chip:focus-visible{outline:2px solid var(--barInk);outline-offset:2px}
+.icon[aria-pressed=true]{background:rgba(0,0,0,.12)}
+html.night .icon[aria-pressed=true]{background:rgba(255,255,255,.12)}
 .icon svg{width:22px;height:22px;stroke:currentColor;fill:none;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
 .chips{height:var(--chips);display:flex;gap:8px;overflow-x:auto;padding:6px 12px 10px;scrollbar-width:none;background:var(--bg)}
 .chips::-webkit-scrollbar{display:none}
@@ -32,8 +36,10 @@ header{position:fixed;inset:0 0 auto;z-index:5;padding-top:env(safe-area-inset-t
 
 #feed{position:fixed;inset:0;overflow-y:auto;-webkit-overflow-scrolling:touch;scroll-snap-type:y mandatory;overscroll-behavior:contain;scrollbar-width:none}
 #feed::-webkit-scrollbar{display:none}
-.slide{height:100dvh;scroll-snap-align:start;scroll-snap-stop:always;padding:calc(env(safe-area-inset-top) + var(--bar) + var(--chips) + 4px) 10px calc(env(safe-area-inset-bottom) + 10px);display:flex}
-.card{position:relative;flex:1;border-radius:20px;overflow:hidden;background:var(--card);display:block;color:inherit;text-decoration:none}
+.slide{height:100dvh;scroll-snap-align:start;scroll-snap-stop:always;padding:calc(env(safe-area-inset-top) + var(--bar) + var(--chips) + 4px) 10px calc(env(safe-area-inset-bottom) + 10px);display:flex;transition:padding-top .25s ease}
+body.full .slide{padding-top:calc(env(safe-area-inset-top) + 10px)}
+.card{position:relative;flex:1;border-radius:20px;overflow:hidden;background:var(--card);display:block;color:inherit;text-decoration:none;touch-action:pan-y;-webkit-touch-callout:none;user-select:none;-webkit-user-select:none;cursor:pointer}
+.card img{pointer-events:none;-webkit-user-drag:none}
 .card img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:0;transition:opacity .35s}
 .card img.on{opacity:1}
 .card img.back{filter:blur(28px) brightness(.55);transform:scale(1.15);display:none}
@@ -41,7 +47,42 @@ header{position:fixed;inset:0 0 auto;z-index:5;padding-top:env(safe-area-inset-t
 .badge{position:absolute;top:12px;left:12px;z-index:1;height:26px;padding:0 10px;border-radius:13px;font-size:13px;font-weight:700;line-height:26px;background:var(--tif);color:var(--onTif)}
 .badge.found{background:#f2d27a;color:#3a2a00}
 .badge.saved{background:#fff;color:#111}
+/* Pixel Fold open (a near-square screen): two photos side by side */
+@media (min-aspect-ratio:3/4) and (min-width:600px) and (min-height:500px){
+  #feed{display:grid;grid-template-columns:1fr 1fr;align-content:start;padding:0 5px}
+  .slide{padding-left:5px;padding-right:5px}
+  .tail,.note{grid-column:1/-1}
+  .card img.main{object-fit:cover}.card img.back{display:none}
+}
 .card.fit img.main{object-fit:contain}.card.fit img.back{display:block}
+.heartMark{position:absolute;top:12px;right:12px;z-index:1;width:30px;height:30px;border-radius:50%;background:rgba(0,0,0,.45);display:none;place-items:center}
+.heartMark svg,.burst svg{width:18px;height:18px;fill:#ff5a7a}
+.card.liked .heartMark{display:grid}
+.burst{position:absolute;left:50%;top:50%;z-index:2;width:110px;height:110px;margin:-55px 0 0 -55px;display:grid;place-items:center;pointer-events:none;animation:pop .8s ease forwards}
+.burst svg{width:110px;height:110px;filter:drop-shadow(0 4px 18px rgba(0,0,0,.5))}
+@keyframes pop{0%{transform:scale(.3);opacity:0}25%{transform:scale(1.1);opacity:1}60%{transform:scale(1);opacity:1}100%{transform:scale(1.15);opacity:0}}
+#toast{position:fixed;left:50%;bottom:calc(env(safe-area-inset-bottom) + 24px);z-index:30;transform:translate(-50%,20px);max-width:calc(100% - 32px);padding:10px 16px;border-radius:20px;background:#f4f4f4;color:#111;font-size:14px;font-weight:600;opacity:0;pointer-events:none;transition:opacity .2s,transform .2s;text-align:center}
+#toast.on{opacity:1;transform:translate(-50%,0)}
+#favView{position:fixed;inset:0;z-index:4;overflow-y:auto;background:var(--bg);padding:calc(env(safe-area-inset-top) + var(--bar) + 12px) max(10px,env(safe-area-inset-right)) calc(env(safe-area-inset-bottom) + 24px) max(10px,env(safe-area-inset-left))}
+#favView[hidden],#viewer[hidden],#menu[hidden]{display:none}
+#favView h2{font-size:20px;margin:4px 6px 2px}
+#favView p{color:var(--soft);font-size:14px;margin:0 6px 12px}
+.favs{display:grid;grid-template-columns:repeat(auto-fill,minmax(110px,1fr));gap:4px}
+.favs button{aspect-ratio:3/4;border-radius:10px;overflow:hidden;background:#222;padding:0;display:block}
+.favs img{width:100%;height:100%;object-fit:cover;display:block}
+#viewer{position:fixed;inset:0;z-index:20;background:#000;touch-action:none;overflow:hidden}
+#vImg{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;transform-origin:50% 50%;will-change:transform;user-select:none;-webkit-user-drag:none}
+.vbar{position:absolute;left:0;right:0;display:flex;align-items:center;gap:8px;padding:0 max(12px,env(safe-area-inset-right)) 0 max(12px,env(safe-area-inset-left))}
+.vtop{top:0;padding-top:calc(env(safe-area-inset-top) + 8px);background:linear-gradient(rgba(0,0,0,.6),transparent);padding-bottom:20px}
+.vbot{bottom:0;padding-bottom:calc(env(safe-area-inset-bottom) + 14px);background:linear-gradient(transparent,rgba(0,0,0,.6));padding-top:24px}
+.vbar span{flex:1;font-size:15px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.vbtn{height:44px;min-width:44px;padding:0 16px;border-radius:22px;background:rgba(255,255,255,.16);color:#fff;font-weight:700;font-size:15px;display:flex;align-items:center;justify-content:center;gap:6px}
+.vbtn svg{width:20px;height:20px;stroke:currentColor;fill:none;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+.vbtn.on svg{fill:#ff5a7a;stroke:#ff5a7a}
+#menu{position:fixed;inset:0;z-index:25;background:rgba(0,0,0,.55);display:flex;align-items:flex-end}
+#menu .panel button{display:block;width:100%;min-height:52px;text-align:left;font-size:16px;border-top:1px solid #2c2c2c;padding:0 4px}
+#menu .panel button.danger{color:#ff8a8a}
+#menu .panel h2{font-size:17px;margin-bottom:10px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .card .fade{position:absolute;inset:auto 0 0;height:30%;background:linear-gradient(transparent,rgba(0,0,0,.8))}
 .card .meta{position:absolute;left:16px;right:16px;bottom:14px;font-size:14px;color:var(--soft);display:flex;justify-content:space-between;gap:12px}
 .card .meta b{color:var(--ink);font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -81,6 +122,7 @@ header{position:fixed;inset:0 0 auto;z-index:5;padding-top:env(safe-area-inset-t
   <div class="bar">
     <h1>Reedly</h1>
     <button class="icon" id="home" aria-label="Home"><svg viewBox="0 0 24 24"><path d="M3 11 12 3l9 8M5 9.5V21h5v-6h4v6h5V9.5"/></svg></button>
+    <button class="icon" id="favBtn" aria-label="Favorites" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M12 20.5 4.3 13a4.9 4.9 0 0 1 7-7l.7.7.7-.7a4.9 4.9 0 0 1 7 7z"/></svg></button>
     <button class="icon" id="shuffle" aria-label="Shuffle"><svg viewBox="0 0 24 24"><path d="M16 3h5v5M4 20 21 3M21 16v5h-5M15 15l6 6M4 4l5 5"/></svg></button>
     <button class="icon" id="statusBtn" aria-label="Status" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M3 12h4l3-8 4 16 3-8h4"/></svg></button>
     <button class="icon" id="manage" aria-label="Blogs"><svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h10"/></svg></button>
@@ -92,6 +134,14 @@ header{position:fixed;inset:0 0 auto;z-index:5;padding-top:env(safe-area-inset-t
   <div class="tools"><button id="testAll">Load every source now</button></div>
   <div id="groups"></div>
 </section>
+<section id="favView" hidden aria-label="Favorites"><h2 id="favTitle">Favorites</h2><p id="favNote"></p><div class="favs" id="favs"></div></section>
+<div id="viewer" hidden role="dialog" aria-label="Photo">
+  <img id="vImg" alt="">
+  <div class="vbar vtop"><button class="vbtn" id="vClose" aria-label="Close"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button><span id="vName"></span></div>
+  <div class="vbar vbot"><button class="vbtn" id="vHeart" aria-label="Favorite"><svg viewBox="0 0 24 24"><path d="M12 20.5 4.3 13a4.9 4.9 0 0 1 7-7l.7.7.7-.7a4.9 4.9 0 0 1 7 7z"/></svg><b id="vHeartTxt">Heart</b></button><span></span><button class="vbtn" id="vOpen">Open post</button></div>
+</div>
+<div id="menu" hidden role="dialog" aria-modal="true"><div class="panel" id="menuPanel"></div></div>
+<div id="toast" role="status" aria-live="polite"></div>
 <main id="feed"><div class="note"><div>Loading photos…<pre id="status"></pre></div></div></main>
 
 <div id="sheet" role="dialog" aria-modal="true" aria-labelledby="sheetTitle">
@@ -148,6 +198,17 @@ const ART_FOUND = /\b(art|artwork|artist|painting)\b/i;
 const ART_NAME = /(illust|drawing|draws|doodle|sketch|anime|manga|fanart|chibi|kawaii|comic|toon|-art$|^art-|artblog|pixel)/i;
 const BAD_NAME = /(nsfw|nud|naked|porn|xxx|sex|tits|titty|boob|fuck|cum|slut|thot|lewd|horny|kink|fetish|onlyfan|18|xxx|choking|victim|gore|blood|feral|demon|monster|hentai|spicy)/i;
 
+// ---- Hearts: photos you double-tapped, and what they teach Reedly about your taste ----
+let hearts = store.get("reedly.hearts", []);      // newest first: { k, img, url, blog, src, saved, at }
+const heartSet = new Set(hearts.map(h => h.k));
+let love = store.get("reedly.love", {});          // source -> hearts given to its photos
+let likedTags = store.get("reedly.likedTags", {}); // tag -> hearts
+const PLAIN_TAGS = new Set(["photography", "photo", "photos", "aesthetic", "aesthetics", "inspiration", "inspo", "style", "beautiful", "beauty", "love", "life", "tumblr", "pretty", "original", "reblog", "lifestyle", "luxury", "fashion", "art", "design", "photographers on tumblr", "mine", "my post"]);
+const usefulTags = tags => (tags || []).filter(t => t.length > 2 && !PLAIN_TAGS.has(t) && !NO.test(t));
+const topTags = n => Object.entries(likedTags).sort((a, b) => b[1] - a[1]).slice(0, n).map(([t]) => t);
+const weight = s => 1 + 2 * Math.min(love[s.blog] || 0, 5);
+function wpick(pool) { let r = Math.random() * pool.reduce((a, s) => a + weight(s), 0); for (const s of pool) if ((r -= weight(s)) <= 0) return s; return pool[pool.length - 1]; }
+
 // ---- Photos already seen: kept on this phone, never shown again ----
 const hash = s => { let h = 5381; for (let i = 0; i < s.length; i++) h = (h * 33 + s.charCodeAt(i)) | 0; return (h >>> 0).toString(36); };
 const keyOf = u => hash(u.replace(/^https:\/\/\d+\.media\.tumblr\.com\//, "").replace(/\/s\d+x\d+\/.*$/, ""));   // same photo at any size
@@ -172,8 +233,8 @@ let parallel = false;   // turns on after the first reply comes through its own 
 let inFlight = 0; const waiting = [];
 const slot = () => inFlight < 4 ? (inFlight++, Promise.resolve()) : new Promise(r => waiting.push(r)).then(() => { inFlight++; });
 const free = () => { inFlight--; const n = waiting.shift(); if (n) n(); };
-function tumblr(blog, start) { if (parallel) return slot().then(() => tumblrOne(blog, start)).finally(free); const p = chain.then(() => tumblrOne(blog, start)); chain = p.catch(() => {}); return p; }
-function tumblrOne(blog, start) {
+function tumblr(blog, start, tagged) { if (parallel) return slot().then(() => tumblrOne(blog, start, tagged)).finally(free); const p = chain.then(() => tumblrOne(blog, start, tagged)); chain = p.catch(() => {}); return p; }
+function tumblrOne(blog, start, tagged) {
   return new Promise((resolve, reject) => {
     const cb = "reedlyCb" + (++seq), s = document.createElement("script");
     const done = (v, err) => { clearTimeout(t); delete window[cb]; s.remove(); err ? reject(err) : resolve(v); };
@@ -181,7 +242,7 @@ function tumblrOne(blog, start) {
     window[cb] = data => { parallel = true; done(data); };
     s.onerror = () => done(null, new Error("blocked or offline"));
     s.onload = () => setTimeout(() => { if (window[cb]) { const d = window.tumblr_api_read; window.tumblr_api_read = undefined; d ? done(d) : done(null, new Error("reply was not data")); } }, 0);
-    s.src = "https://" + encodeURIComponent(blog) + ".tumblr.com/api/read/json?num=20&start=" + start + "&callback=" + cb;
+    s.src = "https://" + encodeURIComponent(blog) + ".tumblr.com/api/read/json?num=20&start=" + start + (tagged ? "&tagged=" + encodeURIComponent(tagged) : "") + "&callback=" + cb;
     document.head.appendChild(s);
   });
 }
@@ -237,9 +298,11 @@ const ARENA_Q = ["old money", "quiet luxury", "luxury lifestyle", "supercars", "
 const OFF_TOPIC = /\b(web|website|websites|ui|ux|app|apps|interface|typography|type|font|fonts|graphic|logo|branding|poster|css|code|dashboard|illustration|illustrations|drawing|drawings|anime|manga|cartoon|cartoons|comics|sketchbook|character)\b/i;
 let arena = store.get("reedly.arena3", { at: 0, boards: [] });
 let useArena = store.get("reedly.useArena", true);
+let arenaHidden = store.get("reedly.arenaHidden", []);
 const fetchT = (url, ms = 12000) => { const c = new AbortController(), t = setTimeout(() => c.abort(), ms); return fetch(url, { signal: c.signal }).finally(() => clearTimeout(t)); };
 async function arenaBoards() {
-  if (arena.boards.length && Date.now() - arena.at < 7 * 864e5) return arena.boards;
+  const keep = bs => bs.filter(b => !arenaHidden.includes(b.slug));
+  if (arena.boards.length && Date.now() - arena.at < 7 * 864e5) return keep(arena.boards);
   const boards = [];
   for (const q of ARENA_Q) {
     mark("search: " + q, "Are.na search", "busy");
@@ -254,7 +317,7 @@ async function arenaBoards() {
     } catch (e) { note("are.na \"" + q + "\": " + e.message); mark("search: " + q, "Are.na search", "bad", { msg: e.message }); }
   }
   if (boards.length) { arena = { at: Date.now(), boards }; store.set("reedly.arena3", arena); }
-  return boards;
+  return keep(boards);
 }
 function makeArena(b) { const s = makeSource("are.na · " + b.title, false); s.arena = b.slug; s.total = b.length; return s; }
 async function fillArena(src) {
@@ -271,7 +334,7 @@ async function fillArena(src) {
     const k = hash(img.replace(/\?.*$/, ""));
     if (viewedSet.has(k) || queued.has(k)) continue;
     queued.add(k); fresh++;
-    src.buf.push({ img, k, url: "https://www.are.na/block/" + b.id, blog: src.blog, kind: "Are.na" });
+    src.buf.push({ img, k, url: "https://www.are.na/block/" + b.id, blog: src.blog, src: src.blog, arena: src.arena, tags: [], kind: "Are.na" });
   }
   if (src.tried.size >= pages) src.start = src.total;
   note(src.blog + ": " + (d.contents?.length ?? 0) + " blocks, " + fresh + " new photos");
@@ -338,7 +401,7 @@ function makeSaved() { const s = makeSource("Saved", false); s.saved = true; ret
 async function fillSaved(src) {
   if (!src.keys) src.keys = shuffle((await savedKeys()).filter(k => !viewedSet.has(k)));
   const take = src.keys.splice(0, 20);
-  for (const k of take) { const r = await savedGet(k); if (r?.blob && !queued.has(k)) { queued.add(k); src.buf.push({ img: URL.createObjectURL(r.blob), k, url: null, blog: "Saved", kind: "Saved" }); } }
+  for (const k of take) { const r = await savedGet(k); if (r?.blob && !queued.has(k)) { queued.add(k); src.buf.push({ img: URL.createObjectURL(r.blob), k, url: null, blog: "Saved", src: "Saved", tags: [], kind: "Saved" }); } }
   if (!src.keys.length) src.start = src.total = 0;
 }
 
@@ -393,18 +456,15 @@ async function fill(src) {
     src.tried.add(src.start / 20);
     src.total = d["posts-total"] ?? 0;
     const name = d.tumblelog?.name || src.blog;
-    let fresh = 0, art = 0;
+    let fresh = 0, art = 0; const top = new Set(topTags(12));
     for (const p of d.posts || []) {
       const t = textOf(p);
       if (NO.test(t)) continue;
       if (ART.test(t) || (src.isFound && ART_FOUND.test((p.tags || []).join(" ")))) { art++; continue; }
       if (discover && feed && !src.isFound) for (const b of [p["reblogged-from-name"], p["reblogged-root-name"]]) addFound(b);
-      for (const img of photosOf(p)) {
-        const k = keyOf(img);
-        if (viewedSet.has(k) || queued.has(k)) continue;
-        queued.add(k); fresh++;
-        src.buf.push({ img, k, url: p["url-with-slug"] || p.url, blog: name, kind: src.isFound ? "Found" : "" });
-      }
+      const its = postItems(p, src.blog, name, src.isFound);
+      fresh += its.length;
+      if (its.length && its[0].tags.some(t => top.has(t))) src.buf.unshift(...its); else src.buf.push(...its);
     }
     // A found blog that is mostly drawings is dropped for good.
     if (src.isFound && art >= 4 && art >= (d.posts?.length || 0) / 3) { dropFound(src, name); return; }
@@ -415,6 +475,17 @@ async function fill(src) {
     src.fails = 0;
   } catch (e) { failed(src, e); }
   src.busy = false;
+}
+// The photos of one post, each as a feed item. Skips photos already seen or waiting.
+function postItems(p, srcId, name, isFound) {
+  const tags = (p.tags || []).map(t => String(t).toLowerCase()).slice(0, 10), out = [];
+  for (const img of photosOf(p)) {
+    const k = keyOf(img);
+    if (viewedSet.has(k) || queued.has(k)) continue;
+    queued.add(k);
+    out.push({ img, k, url: p["url-with-slug"] || p.url, blog: name, src: srcId, tags, rb: [p["reblogged-from-name"], p["reblogged-root-name"]].filter(Boolean), kind: isFound ? "Found" : "" });
+  }
+  return out;
 }
 function dropFound(src, name) {
   src.dead = true; src.buf.length = 0; src.busy = false;
@@ -454,14 +525,15 @@ function pickReady(f) {
   const r = Math.random();
   if (saved.length && Math.random() < 0.2) return saved[0];
   const pool = boards.length && (r < 0.2 || (!mine.length && !theirs.length)) ? boards : theirs.length && (r < 0.32 || !mine.length) ? theirs : mine.length ? mine : boards;
-  return pool[Math.floor(Math.random() * pool.length)];
+  return pool.length ? wpick(pool) : undefined;
 }
 function toLoad(f, n) {
   const now = Date.now(), empty = f.sources.filter(s => !s.buf.length && !s.busy && live(s) && s.retryAt <= now);
   const saved = empty.filter(s => s.saved);
   if (saved.length && Math.random() < 0.4) return [saved[0], ...empty.filter(s => !s.saved).slice(0, n - 1)];
-  const mine = empty.filter(s => !s.isFound && !s.arena && !s.saved), theirs = empty.filter(s => s.isFound), boards = empty.filter(s => s.arena);
-  return shuffle([...shuffle(mine).slice(0, n), ...(Math.random() < 0.5 ? shuffle(boards).slice(0, 1) : []), ...(Math.random() < 0.3 ? shuffle(theirs).slice(0, 1) : [])]).slice(0, n);
+  const wshuffle = a => a.map(s => [Math.random() ** (1 / weight(s)), s]).sort((x, y) => y[0] - x[0]).map(x => x[1]);
+  const mine = wshuffle(empty.filter(s => !s.isFound && !s.arena && !s.saved)), theirs = empty.filter(s => s.isFound), boards = empty.filter(s => s.arena);
+  return shuffle([...mine.slice(0, n), ...(Math.random() < 0.5 ? shuffle(boards).slice(0, 1) : []), ...(Math.random() < 0.3 ? shuffle(theirs).slice(0, 1) : [])]).slice(0, n);
 }
 const ready = f => f.sources.reduce((a, s) => a + s.buf.length, 0);
 let loading = false, autoRuns = 0;
@@ -487,13 +559,14 @@ const els = { feed: document.getElementById("feed"), sheet: document.getElementB
 const io = new IntersectionObserver(es => { for (const e of es) if (e.isIntersecting) { const img = e.target.querySelector("img.main"); if (img && !img.src) img.src = img.dataset.src; } }, { root: els.feed, rootMargin: "200% 0px" });
 // A photo counts as seen once it fills most of the screen.
 const seenIO = new IntersectionObserver(es => { for (const e of es) if (e.isIntersecting) { markSeen(e.target.dataset.k); seenIO.unobserve(e.target); } }, { root: els.feed, threshold: 0.6 });
-function addCard(it) {
+function addCard(it, before) {
   feed.count++;
   document.getElementById("loadingNote")?.remove();
   let tail = document.getElementById("tail");
   if (!tail) { tail = document.createElement("div"); tail.id = "tail"; tail.className = "tail"; tail.textContent = "Loading more photos…"; els.feed.append(tail); }
-  const slide = document.createElement("section"); slide.className = "slide"; slide.dataset.k = it.k;
-  const a = document.createElement("a"); a.className = "card"; if (it.url) { a.href = it.url; a.target = "_blank"; a.rel = "noopener noreferrer"; }
+  const slide = document.createElement("section"); slide.className = "slide"; slide.dataset.k = it.k; slide.dataset.src = it.src || "";
+  const a = document.createElement("div"); a.className = "card"; a.tabIndex = 0; a.setAttribute("role", "button"); a.setAttribute("aria-label", "Photo from " + it.blog + ". Double-tap to heart, hold for more.");
+  if (heartSet.has(it.k)) a.classList.add("liked");
   if (it.kind === "Saved") a.classList.add("fit");   // small square crops show whole
   const img = document.createElement("img"); img.className = "main"; img.alt = "Photo from " + it.blog; img.referrerPolicy = "no-referrer"; img.decoding = "async"; img.dataset.src = it.img;
   const back = document.createElement("img"); back.className = "back"; back.alt = ""; back.setAttribute("aria-hidden", "true"); back.referrerPolicy = "no-referrer";
@@ -502,14 +575,16 @@ function addCard(it) {
   const fade = document.createElement("div"); fade.className = "fade";
   const meta = document.createElement("div"); meta.className = "meta";
   const b = document.createElement("b"); b.textContent = it.blog;
-  meta.append(b); a.append(back, img, fade, meta);
-  if (it.kind) { const g = document.createElement("span"); g.className = "badge" + (it.kind === "Found" ? " found" : it.kind === "Saved" ? " saved" : ""); g.textContent = it.kind; a.append(g); }   // marks photos from the new sources
-  slide.append(a); els.feed.insertBefore(slide, tail); io.observe(slide); seenIO.observe(slide);
+  const hm = document.createElement("span"); hm.className = "heartMark"; hm.innerHTML = HEART_SVG;
+  meta.append(b); a.append(back, img, fade, meta, hm);
+  slide.append(a); els.feed.insertBefore(slide, before && before.parentNode === els.feed ? before : tail); io.observe(slide); seenIO.observe(slide);
+  wireCard(a, it, slide);
 }
 // Keep the same photo on screen when the Fold opens or closes, or the phone turns.
-let at = 0, h0 = 0;
-els.feed.addEventListener("scroll", () => { if (els.feed.clientHeight === h0) at = Math.round(els.feed.scrollTop / Math.max(1, h0)); }, { passive: true });
-new ResizeObserver(() => { const h = els.feed.clientHeight; if (h && h !== h0) { h0 = h; els.feed.scrollTo({ top: at * h, behavior: "instant" }); } }).observe(els.feed);
+let at = 0, h0 = 0, c0 = 1;
+const cols = () => { const g = getComputedStyle(els.feed).gridTemplateColumns; return g && g !== "none" ? g.split(" ").length : 1; };
+els.feed.addEventListener("scroll", () => { if (els.feed.clientHeight === h0) at = Math.round(els.feed.scrollTop / Math.max(1, h0)) * c0; }, { passive: true });
+new ResizeObserver(() => { const h = els.feed.clientHeight, c = cols(); if (h && (h !== h0 || c !== c0)) { h0 = h; c0 = c; els.feed.scrollTo({ top: Math.floor(at / c) * h, behavior: "instant" }); } }).observe(els.feed);
 // Load more when within 4 cards of the end, and at once if the end card shows.
 const tailWatch = new IntersectionObserver(es => { if (es.some(e => e.isIntersecting)) more(8); }, { root: els.feed, threshold: 0.3 });
 new MutationObserver(() => { const t = document.getElementById("tail"); if (t && !t.dataset.w) { t.dataset.w = 1; tailWatch.observe(t); } }).observe(els.feed, { childList: true });
@@ -547,16 +622,24 @@ function drawStatus() {
   if (!rows.some(([, r]) => r.group.startsWith("Are.na")) && !useArena) groups.prepend(Object.assign(document.createElement("p"), { textContent: "Are.na is switched off in ☰." }));
 }
 // Home: back to the photos from Status or the ☰ sheet.
+// Views: the photos, Favorites, Status. Home goes back to the photos.
+let view = "feed";
+function showView(v) {
+  view = v; els.status.hidden = v !== "status"; els.favView.hidden = v !== "favs";
+  document.getElementById("statusBtn").setAttribute("aria-pressed", v === "status");
+  document.getElementById("favBtn").setAttribute("aria-pressed", v === "favs");
+  if (v === "status") drawStatus();
+  if (v === "favs") drawFavs();
+  setBar(true);
+}
 function goHome() {
-  els.status.hidden = true; document.getElementById("statusBtn").setAttribute("aria-pressed", "false");
+  showView("feed");
   if (els.sheet.classList.contains("open")) document.getElementById("done").click();
 }
 document.getElementById("home").onclick = goHome;
 document.querySelector(".bar h1").onclick = goHome;
-document.getElementById("statusBtn").onclick = e => {
-  const open = els.status.hidden; els.status.hidden = !open; e.currentTarget.setAttribute("aria-pressed", open);
-  if (open) drawStatus();
-};
+document.getElementById("statusBtn").onclick = () => showView(view === "status" ? "feed" : "status");
+document.getElementById("favBtn").onclick = () => showView(view === "favs" ? "feed" : "favs");
 // Tries every source once, so you can see at a glance which ones load.
 document.getElementById("testAll").onclick = async () => {
   if (!feed) return;
@@ -619,6 +702,224 @@ document.getElementById("manage").onclick = () => { drawSaved(); drawList(); els
 document.getElementById("done").onclick = () => { els.sheet.classList.remove("open"); startFeed(); };
 els.sheet.onclick = e => { if (e.target === els.sheet) document.getElementById("done").click(); };
 document.getElementById("shuffle").onclick = () => startFeed();
+
+// ---- Taps on a photo: tap opens it full size, double-tap hearts it, hold opens a menu ----
+const HEART_SVG = '<svg viewBox="0 0 24 24"><path d="M12 20.5 4.3 13a4.9 4.9 0 0 1 7-7l.7.7.7-.7a4.9 4.9 0 0 1 7 7z"/></svg>';
+els.favView = document.getElementById("favView");
+let toastT = 0;
+function toast(msg) { const t = document.getElementById("toast"); t.textContent = msg; t.classList.add("on"); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove("on"), 2600); }
+function wireCard(card, it, slide) {
+  let x0 = 0, y0 = 0, moved = false, long = false, lp = 0, last = 0, single = 0;
+  card.addEventListener("pointerdown", e => {
+    if (e.pointerType === "mouse" && e.button) return;
+    x0 = e.clientX; y0 = e.clientY; moved = long = false; clearTimeout(lp);
+    lp = setTimeout(() => { long = true; clearTimeout(single); last = 0; navigator.vibrate?.(12); openMenu(it, slide); }, 520);
+  });
+  card.addEventListener("pointermove", e => { if (Math.hypot(e.clientX - x0, e.clientY - y0) > 10) { moved = true; clearTimeout(lp); } });
+  card.addEventListener("pointercancel", () => { moved = true; clearTimeout(lp); });
+  card.addEventListener("pointerup", () => {
+    clearTimeout(lp); if (moved || long) return;
+    const now = Date.now();
+    if (now - last < 300) { clearTimeout(single); last = 0; burst(card); if (!heartSet.has(it.k)) toggleHeart(it, slide); return; }
+    last = now; single = setTimeout(() => openViewer(it, slide), 300);
+  });
+  card.addEventListener("contextmenu", e => e.preventDefault());
+  card.addEventListener("keydown", e => { if (e.key === "Enter") openViewer(it, slide); if (e.key === "h") toggleHeart(it, slide); });
+}
+function burst(card) { const b = document.createElement("span"); b.className = "burst"; b.innerHTML = HEART_SVG; card.append(b); setTimeout(() => b.remove(), 850); }
+
+// ---- Hearts and "more like this" ----
+function toggleHeart(it, slide) {
+  const card = slide?.querySelector(".card");
+  if (heartSet.has(it.k)) {
+    hearts = hearts.filter(h => h.k !== it.k); heartSet.delete(it.k); store.set("reedly.hearts", hearts);
+    card?.classList.remove("liked"); toast("Removed from Favorites");
+    if (view === "favs") drawFavs();
+    return false;
+  }
+  hearts.unshift({ k: it.k, img: it.kind === "Saved" ? null : it.img, url: it.url, blog: it.blog, src: it.src, saved: it.kind === "Saved", at: Date.now() });
+  if (hearts.length > 3000) hearts.length = 3000;
+  heartSet.add(it.k); store.set("reedly.hearts", hearts); card?.classList.add("liked");
+  if (it.src && it.src !== "Saved") { love[it.src] = (love[it.src] || 0) + 1; store.set("reedly.love", love); }
+  for (const t of usefulTags(it.tags)) likedTags[t] = (likedTags[t] || 0) + 1;
+  store.set("reedly.likedTags", likedTags);
+  // A found blog you heart twice becomes one of your blogs.
+  if (found.includes(it.src) && love[it.src] >= 2) {
+    found = found.filter(b => b !== it.src); blogs = [it.src, ...blogs];
+    store.set("reedly.found2", found); store.set("reedly.blogs", blogs);
+    const s = feed?.sources.find(x => x.blog === it.src); if (s) s.isFound = false;
+    toast("Hearted · " + it.blog + " added to your blogs");
+  } else toast("Hearted · finding more like it…");
+  if (slide) moreLike(it, slide);
+  return true;
+}
+// Pulls photos like the one you hearted and puts them right after it.
+async function moreLike(it, slide) {
+  const f = feed; if (!f || it.kind === "Saved") return;
+  const got = [], src = f.sources.find(s => s.blog === it.src);
+  for (const b of it.rb || []) addFound(b);   // the blogs it was reblogged from, too
+  if (it.arena && src) {
+    if (!src.buf.length && live(src)) await fill(src);
+    got.push(...src.buf.splice(0, 4));
+  } else if (it.src) {
+    const tags = usefulTags(it.tags).slice(0, 2), asks = tags.map(t => [it.src, t]);
+    if (tags[0]) for (const b of shuffle(blogs.filter(b => b !== it.src)).slice(0, 2)) asks.push([b, tags[0]]);
+    const rs = await Promise.allSettled(asks.map(([b, t]) => tumblr(b, 0, t).then(d => [b, d])));
+    for (const r of rs) if (r.status === "fulfilled") {
+      const [b, d] = r.value, name = d.tumblelog?.name || b;
+      for (const p of shuffle([...(d.posts || [])])) {
+        const t = textOf(p); if (NO.test(t) || ART.test(t)) continue;
+        got.push(...postItems(p, b, name, found.includes(b)).slice(0, 2));
+      }
+    }
+    if (got.length < 3 && src) got.push(...src.buf.splice(0, 3 - got.length));
+  }
+  if (f !== feed || !slide.isConnected) return;
+  const picks = shuffle(got).slice(0, 5);
+  for (const x of got.slice(5)) (f.sources.find(s => s.blog === x.src) || src)?.buf.unshift(x);
+  const next = slide.nextElementSibling;
+  for (const x of picks) addCard(x, next);
+  toast(picks.length ? picks.length + " more like it, up next" : "Hearted");
+}
+
+// ---- Hold menu: heart, open the post, hide the blog ----
+function closeMenu() { document.getElementById("menu").hidden = true; }
+function openMenu(it, slide) {
+  const p = document.getElementById("menuPanel"); p.innerHTML = "";
+  const h = document.createElement("h2"); h.textContent = it.blog; p.append(h);
+  const add = (label, fn, cls) => { const b = document.createElement("button"); b.textContent = label; if (cls) b.className = cls; b.onclick = () => { closeMenu(); fn(); }; p.append(b); };
+  add(heartSet.has(it.k) ? "Remove from Favorites" : "♥  Heart it, and show more like it", () => { if (!heartSet.has(it.k)) burst(slide.querySelector(".card")); toggleHeart(it, slide); });
+  if (it.url) add("Open the post", () => window.open(it.url, "_blank", "noopener"));
+  if (it.kind === "Saved") add("Delete this saved photo", () => deleteSaved(it, slide), "danger");
+  else add("Not my taste · hide " + it.blog, () => hideSource(it, slide), "danger");
+  add("Cancel", () => {});
+  document.getElementById("menu").hidden = false;
+}
+document.getElementById("menu").onclick = e => { if (e.target.id === "menu") closeMenu(); };
+function hideSource(it, slide) {
+  if (it.arena) { arenaHidden = [...new Set([...arenaHidden, it.arena])]; store.set("reedly.arenaHidden", arenaHidden); }
+  else {
+    blogs = blogs.filter(b => b !== it.src); found = found.filter(b => b !== it.src); blocked = [...new Set([...blocked, it.src])];
+    store.set("reedly.blogs", blogs); store.set("reedly.found2", found); store.set("reedly.blocked", blocked);
+  }
+  const s = feed?.sources.find(x => x.blog === it.src); if (s) { s.dead = true; s.buf.length = 0; }
+  for (let n = slide.nextElementSibling; n;) { const nx = n.nextElementSibling; if (n.dataset?.src === it.src) n.remove(); n = nx; }
+  toast("Hidden: " + it.blog + ". You won't see it again.");
+}
+async function deleteSaved(it, slide) {
+  try { await idb("readwrite", st => st.delete(it.k)); } catch {}
+  if (heartSet.has(it.k)) { hearts = hearts.filter(h => h.k !== it.k); heartSet.delete(it.k); store.set("reedly.hearts", hearts); }
+  const next = slide.nextElementSibling; slide.remove(); next?.scrollIntoView?.({ behavior: "instant" });
+  toast("Deleted");
+}
+
+// ---- Favorites: everything you hearted, newest first ----
+const favUrls = [];
+async function drawFavs() {
+  const box = document.getElementById("favs"); box.innerHTML = "";
+  while (favUrls.length) URL.revokeObjectURL(favUrls.pop());
+  document.getElementById("favTitle").textContent = "Favorites" + (hearts.length ? " (" + hearts.length + ")" : "");
+  document.getElementById("favNote").textContent = hearts.length ? "Reedly shows more like these." : "Double-tap a photo to heart it. It lands here, and Reedly shows more like it.";
+  for (const h of hearts) {
+    const b = document.createElement("button"), im = document.createElement("img");
+    im.loading = "lazy"; im.alt = "Favorite from " + h.blog; im.referrerPolicy = "no-referrer";
+    if (h.saved) savedGet(h.k).then(r => { if (r?.blob) { const u = URL.createObjectURL(r.blob); favUrls.push(u); im.src = u; } else b.remove(); }).catch(() => b.remove());
+    else im.src = h.img;
+    im.onerror = () => b.remove();
+    b.append(im); b.onclick = () => openViewer({ ...h, img: im.src, kind: h.saved ? "Saved" : "" }, null);
+    box.append(b);
+  }
+}
+
+// ---- Full-size photo: pinch to zoom, drag to look around, double-tap to zoom in ----
+const V = { s: 1, x: 0, y: 0, pts: new Map(), g: null, it: null, slide: null, last: 0 };
+const vImg = document.getElementById("vImg"), viewer = document.getElementById("viewer");
+function vApply() { vImg.style.transform = "translate(" + V.x + "px," + V.y + "px) scale(" + V.s + ")"; }
+function vClamp() { const mx = (V.s - 1) * innerWidth / 2, my = (V.s - 1) * innerHeight / 2; V.x = Math.max(-mx, Math.min(mx, V.x)); V.y = Math.max(-my, Math.min(my, V.y)); }
+function vHeartBtn() { const on = heartSet.has(V.it?.k); document.getElementById("vHeart").classList.toggle("on", on); document.getElementById("vHeartTxt").textContent = on ? "Hearted" : "Heart"; }
+function openViewer(it, slide) {
+  V.it = it; V.slide = slide; V.s = 1; V.x = V.y = 0; vApply();
+  vImg.src = it.img; vImg.alt = "Photo from " + it.blog; vImg.referrerPolicy = "no-referrer";
+  document.getElementById("vName").textContent = it.blog;
+  document.getElementById("vOpen").style.visibility = it.url ? "visible" : "hidden";
+  vHeartBtn(); viewer.hidden = false;
+  history.pushState({ viewer: 1 }, "");
+}
+function closeViewer() { viewer.hidden = true; vImg.removeAttribute("src"); }
+addEventListener("popstate", () => { if (!viewer.hidden) closeViewer(); });
+document.getElementById("vClose").onclick = () => history.back();
+document.getElementById("vOpen").onclick = () => V.it?.url && window.open(V.it.url, "_blank", "noopener");
+document.getElementById("vHeart").onclick = () => { if (!V.it) return; toggleHeart(V.it, V.slide); vHeartBtn(); };
+const center = () => ({ x: innerWidth / 2, y: innerHeight / 2 });
+function vStart() {
+  const ps = [...V.pts.values()], c = center();
+  if (ps.length >= 2) { const [a, b] = ps; V.g = { d: Math.hypot(a.x - b.x, a.y - b.y) || 1, m: { x: (a.x + b.x) / 2 - c.x, y: (a.y + b.y) / 2 - c.y }, s: V.s, x: V.x, y: V.y }; }
+  else if (ps.length === 1) V.g = { p: ps[0], x: V.x, y: V.y, s: V.s, one: true };
+  else V.g = null;
+}
+vImg.addEventListener("pointerdown", e => {
+  vImg.setPointerCapture(e.pointerId); V.pts.set(e.pointerId, { x: e.clientX, y: e.clientY }); vStart();
+  V.tap = V.pts.size === 1 ? { x: e.clientX, y: e.clientY, t: Date.now() } : null;
+});
+vImg.addEventListener("pointermove", e => {
+  if (!V.pts.has(e.pointerId) || !V.g) return;
+  V.pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  const ps = [...V.pts.values()], c = center();
+  if (ps.length >= 2 && !V.g.one) {
+    const [a, b] = ps, d = Math.hypot(a.x - b.x, a.y - b.y), m = { x: (a.x + b.x) / 2 - c.x, y: (a.y + b.y) / 2 - c.y };
+    V.s = Math.max(1, Math.min(6, V.g.s * d / V.g.d));
+    V.x = m.x - (V.g.m.x - V.g.x) * V.s / V.g.s; V.y = m.y - (V.g.m.y - V.g.y) * V.s / V.g.s;
+  } else if (V.g.one) {
+    const dx = e.clientX - V.g.p.x, dy = e.clientY - V.g.p.y;
+    if (V.s > 1) { V.x = V.g.x + dx; V.y = V.g.y + dy; }
+    else { V.y = Math.max(0, dy); vImg.style.opacity = String(1 - Math.min(0.6, V.y / 500)); }   // pull down to close
+  }
+  if (V.s > 1) vClamp(); vApply();
+});
+function vEnd(e) {
+  if (!V.pts.has(e.pointerId)) return;
+  V.pts.delete(e.pointerId);
+  if (V.s <= 1.02 && !V.pts.size) {
+    const pulled = V.y > 120; V.s = 1; V.x = 0; V.y = 0; vImg.style.opacity = ""; vApply();
+    if (pulled) { history.back(); return; }
+  }
+  if (V.tap && !V.pts.size && Math.hypot(e.clientX - V.tap.x, e.clientY - V.tap.y) < 10) {
+    const now = Date.now();
+    if (now - V.last < 300) {   // double-tap: zoom in where tapped, or back out
+      const c = center(), tx = e.clientX - c.x, ty = e.clientY - c.y;
+      if (V.s > 1) { V.s = 1; V.x = V.y = 0; } else { const ns = 2.5; V.x = tx - (tx - V.x) * ns / V.s; V.y = ty - (ty - V.y) * ns / V.s; V.s = ns; vClamp(); }
+      vImg.style.transition = "transform .2s"; vApply(); setTimeout(() => vImg.style.transition = "", 220); V.last = 0;
+    } else V.last = now;
+  }
+  vStart();
+}
+vImg.addEventListener("pointerup", vEnd); vImg.addEventListener("pointercancel", vEnd);
+
+// ---- The bar slides away while you scroll down, and back when you scroll up ----
+let lastY = 0;
+function setBar(on) { document.body.classList.toggle("full", !on && view === "feed"); }
+els.feed.addEventListener("scroll", () => {
+  const y = els.feed.scrollTop;
+  if (y < 10) { setBar(true); lastY = y; return; }
+  if (y > lastY + 40) { setBar(false); lastY = y; } else if (y < lastY - 40) { setBar(true); lastY = y; }
+}, { passive: true });
+
+// ---- A dark teal bar from sunset to sunrise (worked out for your time zone) ----
+function sunMinutes(d) {
+  const jan = new Date(d.getFullYear(), 0, 1).getTimezoneOffset(), jul = new Date(d.getFullYear(), 6, 1).getTimezoneOffset();
+  const lon = -Math.max(jan, jul) / 4, lat = 36 * Math.PI / 180, day = Math.floor((d - new Date(d.getFullYear(), 0, 0)) / 864e5);
+  const decl = 23.44 * Math.PI / 180 * Math.sin(2 * Math.PI * (284 + day) / 365);
+  const ha = Math.acos(Math.max(-1, Math.min(1, (Math.sin(-0.833 * Math.PI / 180) - Math.sin(lat) * Math.sin(decl)) / (Math.cos(lat) * Math.cos(decl))))) * 180 / Math.PI;
+  const B = 2 * Math.PI * (day - 81) / 364, eot = 9.87 * Math.sin(2 * B) - 7.53 * Math.cos(B) - 1.5 * Math.sin(B);
+  const noon = 720 - 4 * lon - eot - d.getTimezoneOffset();
+  return [noon - 4 * ha, noon + 4 * ha];   // sunrise, sunset, in minutes after local midnight
+}
+function nightBar() {
+  const d = new Date(), m = d.getHours() * 60 + d.getMinutes(), [rise, set] = sunMinutes(d), on = m < rise || m >= set;
+  document.documentElement.classList.toggle("night", on);
+  document.querySelector('meta[name="theme-color"]').content = on ? "#0E3B38" : "#81D8D0";
+}
+nightBar(); setInterval(nightBar, 60000);
 
 startFeed();
 }
