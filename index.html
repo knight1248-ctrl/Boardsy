@@ -205,7 +205,7 @@ html.night .tab[aria-pressed=true]{background:rgba(129,216,208,.16)}
 </section>
 <section id="savedView" hidden aria-label="Saved photos">
   <h2 id="svTitle">Saved photos</h2>
-  <p>Photos cut from your screenshots. They stay on this phone.</p>
+  <p>Photos cut from your screenshots. They stay on this phone. <span id="svStore"></span></p>
   <div class="svbtns"><button id="svTest">Test a screenshot</button><button id="svImport">Import screenshots</button></div>
   <div class="svbtns" id="svSharpRow" hidden><button id="svSharp">Sharpen my earlier saved photos</button></div>
   <input type="file" id="svTestFile" accept="image/*" hidden>
@@ -497,7 +497,15 @@ function fingerprint(cv) {
   for (let i = 0; i < bits.length; i += 4) out += parseInt(bits.slice(i, i + 4), 2).toString(16);
   return out;
 }
+// Asks the browser to keep saved photos even when the phone runs low on space.
+async function keepStorage() { try { return await navigator.storage?.persist?.(); } catch { return false; } }
+async function storageLine() {
+  try { const e = await navigator.storage.estimate(), mb = x => x > 1e9 ? (x / 1e9).toFixed(1) + " GB" : Math.round(x / 1e6) + " MB", kept = await navigator.storage.persisted?.();
+    return "Using " + mb(e.usage) + " of about " + mb(e.quota) + " this browser allows." + (kept ? "" : " Your phone may clear saved photos if it runs low on space.");
+  } catch { return ""; }
+}
 async function importShots(files) {
+  keepStorage();
   const info = document.getElementById("savedInfo"); let added = 0, shots = 0, dup = 0;
   const say = t => { info.textContent = t; if (view === "saved") document.getElementById("svHint").textContent = t; };
   const have = new Set(await savedKeys().catch(() => []));
@@ -945,6 +953,7 @@ async function drawSavedView() {
   document.getElementById("svTitle").textContent = "Saved photos" + (svAll.length ? " (" + svAll.length.toLocaleString() + ")" : "");
   const old = svAll.filter(r => !r.hd).length; document.getElementById("svSharpRow").hidden = !old;
   document.getElementById("svSharp").textContent = "Sharpen my " + old.toLocaleString() + " earlier saved photos";
+  storageLine().then(t => { const p = document.getElementById("svStore"); if (p) p.textContent = t; });
   document.getElementById("svHint").textContent = svAll.length ? "Newest first. Tap to see one full size, hold to delete it." : "None yet. Tap Test a screenshot to see how one gets cut, or Import screenshots to add them.";
   svPage();
 }
