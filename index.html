@@ -210,7 +210,6 @@ html.night .tab[aria-pressed=true]{background:rgba(129,216,208,.16)}
   <div class="svbtns"><button id="svTest">Test a screenshot</button><button id="svImport">Import screenshots</button></div>
   <div class="svbtns"><button id="svZip">Import a zip of screenshots</button></div>
   <input type="file" id="zipFile" accept=".zip,application/zip,application/x-zip-compressed" hidden>
-  <div class="svbtns" id="svSharpRow" hidden><button id="svSharp">Sharpen my earlier saved photos</button></div>
   <input type="file" id="svTestFile" accept="image/*" hidden>
   <div id="svCheck" hidden>
     <div class="svlegend"><span class="k">Kept</span><span class="d">Already saved</span><span class="c">Cut off, comes in next shot</span><span class="o">Odd shape, skipped</span></div>
@@ -954,8 +953,6 @@ async function drawSavedView() {
   try { svAll = (await idb("readonly", st => st.getAll())).sort((a, b) => b.at - a.at); }
   catch { svAll = []; document.getElementById("svHint").textContent = "Saved photos aren't available in this browser."; return; }
   document.getElementById("svTitle").textContent = "Saved photos" + (svAll.length ? " (" + svAll.length.toLocaleString() + ")" : "");
-  const old = svAll.filter(r => !r.hd).length; document.getElementById("svSharpRow").hidden = !old;
-  document.getElementById("svSharp").textContent = "Sharpen the last " + old.toLocaleString() + " (the other " + (svAll.length - old).toLocaleString() + " already are)";
   storageLine().then(t => { const p = document.getElementById("svStore"); if (p) p.textContent = t; });
   document.getElementById("svHint").textContent = svAll.length ? "Newest first. Tap to see one full size, hold to delete it." : "None yet. Tap Test a screenshot to see how one gets cut, or Import screenshots to add them.";
   svPage();
@@ -977,21 +974,19 @@ function svPage() {
   if (svShown < svAll.length) { const m = document.createElement("div"); m.style.height = "1px"; more.append(m); const o = new IntersectionObserver(es => { if (es[0].isIntersecting) { o.disconnect(); svPage(); } }); o.observe(m); }
 }
 let svTest = null;
-document.getElementById("svSharp").onclick = async () => {
-  const btn = document.getElementById("svSharp"), hint = document.getElementById("svHint"), todo = svAll.filter(r => !r.hd); btn.disabled = true;
-  let lock = null; try { lock = await navigator.wakeLock?.request("screen"); } catch {}
-  let n = 0;
+// Photos saved before sharpening existed get sharpened quietly in the background, a few at a time.
+async function sharpenOld() {
+  let todo; try { todo = (await idb("readonly", st => st.getAll())).filter(r => !r.hd); } catch { return; }
   for (const r of todo) {
     try {
       const im = await createImageBitmap(r.blob), cv = document.createElement("canvas"); cv.width = im.width; cv.height = im.height; cv.getContext("2d").drawImage(im, 0, 0);
       const blob = await new Promise(res => enhance(cv).toBlob(res, "image/jpeg", 0.92));
       await idb("readwrite", st => st.put({ ...r, blob, hd: 1 }));
     } catch {}
-    if (++n % 10 === 0 || n === todo.length) hint.textContent = "Sharpening " + n.toLocaleString() + " of " + todo.length.toLocaleString() + "… keep Reedly open.";
+    await new Promise(r => setTimeout(r, 30));
   }
-  try { await lock?.release(); } catch {}
-  btn.disabled = false; await drawSavedView(); hint.textContent = "Done: all " + svAll.length.toLocaleString() + " saved photos are sharpened.";
-};
+}
+setTimeout(sharpenOld, 5000);
 document.getElementById("svTest").onclick = () => document.getElementById("svTestFile").click();
 document.getElementById("svImport").onclick = () => document.getElementById("importFile").click();
 document.getElementById("svZip").onclick = () => document.getElementById("zipFile").click();
