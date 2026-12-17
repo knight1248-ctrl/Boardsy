@@ -679,11 +679,13 @@ function startFeed() {
 // Your blogs come up about 6 times in 7; blogs found through reblogs the rest of the time.
 // Photos already waiting are shown first, so the feed never stalls behind a slow blog.
 const live = s => !s.dead && s.start < s.total;
-function pickReady(f) {
-  const has = s => s.buf.length, mine = f.sources.filter(s => has(s) && !s.isFound && !s.arena),
+// Sources of the last few cards: the next card comes from somewhere else when it can.
+let recentSrc = [];
+function pickReady(f, avoid) {
+  const has = s => s.buf.length && !(avoid && avoid.includes(s)), mine = f.sources.filter(s => has(s) && !s.isFound && !s.arena),
     boards = f.sources.filter(s => has(s) && s.arena), theirs = f.sources.filter(s => has(s) && s.isFound), saved = f.sources.filter(s => has(s) && s.saved);
   const r = Math.random();
-  if (saved.length && Math.random() < 0.2) return saved[0];
+  if (saved.length && Math.random() < 0.15) return saved[0];
   const pool = boards.length && (r < 0.2 || (!mine.length && !theirs.length)) ? boards : theirs.length && (r < 0.32 || !mine.length) ? theirs : mine.length ? mine : boards;
   return pool.length ? wpick(pool) : undefined;
 }
@@ -701,11 +703,19 @@ async function more(n) {
   if (loading || !feed) return; loading = true;
   const f = feed; let added = 0, tries = 0;
   while (added < n && f.my === token) {
-    const s = pickReady(f);
-    if (s) { addCard(s.buf.shift()); added++; continue; }
-    const batch = toLoad(f, 4);
-    if (!batch.length || ++tries > 12) break;
-    await Promise.race(batch.map(fill));   // go on as soon as one blog answers
+    const live_ = f.sources.filter(x => live(x)).length, gap = Math.max(0, Math.min(5, live_ - 2));
+    let s = pickReady(f, recentSrc.slice(-gap));
+    if (!s) {
+      // Every ready photo is from a source we just showed: load others first, rather than repeat it.
+      const batch = toLoad(f, 4);
+      if (batch.length && ++tries <= 12) { await Promise.race(batch.map(fill)); continue; }
+      if (!batch.length && f.sources.some(x => x.busy) && ++tries <= 12) { await new Promise(r => setTimeout(r, 300)); continue; }
+      s = pickReady(f); if (!s) break;
+    }
+    // Take one of the next few in that source's line, so photos from one post don't come back to back.
+    const i = Math.floor(Math.random() * Math.min(5, s.buf.length));
+    addCard(s.buf.splice(i, 1)[0]); added++;
+    recentSrc.push(s); if (recentSrc.length > 8) recentSrc.shift();
   }
   if (f.my === token && ready(f) < 40) toLoad(f, 3).forEach(fill);   // stay ahead in the background
   if (f.my === token && !f.count) { els.feed.innerHTML = '<div class="note"><div>No new photos right now.<pre id="status"></pre></div></div>'; note("page: " + location.protocol + "//" + location.host); }
@@ -1291,8 +1301,9 @@ async function moreLike(it, slide) {
   if (f !== feed || !slide.isConnected) return;
   const picks = shuffle(got).slice(0, 5);
   for (const x of got.slice(5)) (f.sources.find(s => s.blog === x.src) || src)?.buf.unshift(x);
-  const next = slide.nextElementSibling;
-  for (const x of picks) addCard(x, next);
+  // Spread them out: one every other card after the one you hearted.
+  let ref = slide.nextElementSibling;
+  for (const x of picks) { addCard(x, ref); ref = ref?.nextElementSibling?.classList?.contains("slide") ? ref.nextElementSibling : ref; }
   toast(picks.length ? picks.length + " more like it, up next" : "Hearted");
 }
 
