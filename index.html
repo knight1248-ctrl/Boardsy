@@ -208,10 +208,12 @@ function photosOf(p) {
 const textOf = p => [...(p.tags || []), p["regular-title"] || "", p["photo-caption"] || "", p["regular-body"] || ""].join(" ").replace(/<[^>]+>/g, " ");
 
 // ---- Are.na: public mood boards found by search, read with a plain fetch ----
-const ARENA_Q = ["old money", "quiet luxury", "luxury lifestyle", "supercars", "classic cars", "architecture", "interior design", "luxury homes", "yachts", "fashion editorial", "haute couture", "watches"];
+// Your taste, plus the Linxspiration look: minimal workspaces, flat lays, clean modern interiors, the modern gentleman.
+const ARENA_Q = ["old money", "quiet luxury", "luxury lifestyle", "supercars", "classic cars", "modern architecture", "interior design", "luxury homes", "yachts", "fashion editorial", "watches",
+  "minimalist workspace", "desk setup", "flat lay", "minimal interior", "modern gentleman", "minimalist menswear", "everyday carry", "monochrome"];
 // Boards about screens, not the real thing (websites, apps, fonts), are skipped.
 const OFF_TOPIC = /\b(web|website|websites|ui|ux|app|apps|interface|typography|type|font|fonts|graphic|logo|branding|poster|css|code|dashboard)\b/i;
-let arena = store.get("reedly.arena2", { at: 0, boards: [] });
+let arena = store.get("reedly.arena3", { at: 0, boards: [] });
 let useArena = store.get("reedly.useArena", true);
 const fetchT = (url, ms = 12000) => { const c = new AbortController(), t = setTimeout(() => c.abort(), ms); return fetch(url, { signal: c.signal }).finally(() => clearTimeout(t)); };
 async function arenaBoards() {
@@ -229,7 +231,7 @@ async function arenaBoards() {
       mark("search: " + q, "Are.na search", list.length ? "ok" : "bad", { msg: list.length + " boards" });
     } catch (e) { note("are.na \"" + q + "\": " + e.message); mark("search: " + q, "Are.na search", "bad", { msg: e.message }); }
   }
-  if (boards.length) { arena = { at: Date.now(), boards }; store.set("reedly.arena2", arena); }
+  if (boards.length) { arena = { at: Date.now(), boards }; store.set("reedly.arena3", arena); }
   return boards;
 }
 function makeArena(b) { const s = makeSource("are.na · " + b.title, false); s.arena = b.slug; s.total = b.length; return s; }
