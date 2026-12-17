@@ -131,10 +131,20 @@ let subs = [];   // Reddit blocks web apps from reading it, so it stays off
 let found = store.get("reedly.found2", []);       // blogs found through reblogs, same taste
 let blocked = store.get("reedly.blocked", []);   // blogs removed, never added back
 let discover = store.get("reedly.discover", true);
+if (!store.get("reedly.noart1", false)) {
+  const art = /(illust|drawing|draws|doodle|sketch|anime|manga|fanart|chibi|kawaii|comic|toon|-art$|^art-|artblog|pixel)/i;
+  const out = ["maruti-bitamin", ...found.filter(b => art.test(b))];
+  found = found.filter(b => !out.includes(b)); blocked = [...new Set([...blocked, ...out])];
+  store.set("reedly.found2", found); store.set("reedly.blocked", blocked); store.set("reedly.noart1", true);
+}
 const known = () => new Set([...blogs, ...found, ...blocked]);
 // Posts tagged like this are skipped, so found blogs keep to the no-nudity rule.
 const NO = /\b(nsfw|nude|nudity|naked|topless|porn|xxx|explicit|18\+|nsfw18|onlyfans)\b/i;
 // Found blogs whose names point at sex, gore or shock are never added.
+// Drawings, anime and cartoons are skipped everywhere; found blogs also lose posts tagged plain "art".
+const ART = /\b(illustrations?|illustrators?|drawings?|doodles?|sketch(es|book)?|digital art|traditional art|watercolou?rs?|gouache|anime|manga|fan ?art|chibi|kawaii|cartoons?|comics?|webtoon|character design|my art|my oc|ocs?|procreate|artists on tumblr|art ?blog|pixel art|furry)\b/i;
+const ART_FOUND = /\b(art|artwork|artist|painting)\b/i;
+const ART_NAME = /(illust|drawing|draws|doodle|sketch|anime|manga|fanart|chibi|kawaii|comic|toon|-art$|^art-|artblog|pixel)/i;
 const BAD_NAME = /(nsfw|nud|naked|porn|xxx|sex|tits|titty|boob|fuck|cum|slut|thot|lewd|horny|kink|fetish|onlyfan|18|xxx|choking|victim|gore|blood|feral|demon|monster|hentai|spicy)/i;
 
 // ---- Photos already seen: kept on this phone, never shown again ----
@@ -223,7 +233,7 @@ const textOf = p => [...(p.tags || []), p["regular-title"] || "", p["photo-capti
 const ARENA_Q = ["old money", "quiet luxury", "luxury lifestyle", "supercars", "classic cars", "modern architecture", "interior design", "luxury homes", "yachts", "fashion editorial", "watches",
   "minimalist workspace", "desk setup", "flat lay", "minimal interior", "modern gentleman", "minimalist menswear", "everyday carry", "monochrome"];
 // Boards about screens, not the real thing (websites, apps, fonts), are skipped.
-const OFF_TOPIC = /\b(web|website|websites|ui|ux|app|apps|interface|typography|type|font|fonts|graphic|logo|branding|poster|css|code|dashboard)\b/i;
+const OFF_TOPIC = /\b(web|website|websites|ui|ux|app|apps|interface|typography|type|font|fonts|graphic|logo|branding|poster|css|code|dashboard|illustration|illustrations|drawing|drawings|anime|manga|cartoon|cartoons|comics|sketchbook|character)\b/i;
 let arena = store.get("reedly.arena3", { at: 0, boards: [] });
 let useArena = store.get("reedly.useArena", true);
 const fetchT = (url, ms = 12000) => { const c = new AbortController(), t = setTimeout(() => c.abort(), ms); return fetch(url, { signal: c.signal }).finally(() => clearTimeout(t)); };
@@ -256,7 +266,7 @@ async function fillArena(src) {
   let fresh = 0;
   for (const b of d.contents || []) {
     const img = b.image?.large?.url || b.image?.display?.url || b.image?.original?.url;
-    if (!img || !/^https:\/\//.test(img) || /\.gif(\?|$)/i.test(img) || NO.test((b.title || "") + " " + (b.description || ""))) continue;
+    if (!img || !/^https:\/\//.test(img) || /\.gif(\?|$)/i.test(img) || NO.test((b.title || "") + " " + (b.description || "")) || ART.test((b.title || "") + " " + (b.description || ""))) continue;
     const k = hash(img.replace(/\?.*$/, ""));
     if (viewedSet.has(k) || queued.has(k)) continue;
     queued.add(k); fresh++;
@@ -382,9 +392,11 @@ async function fill(src) {
     src.tried.add(src.start / 20);
     src.total = d["posts-total"] ?? 0;
     const name = d.tumblelog?.name || src.blog;
-    let fresh = 0;
+    let fresh = 0, art = 0;
     for (const p of d.posts || []) {
-      if (NO.test(textOf(p))) continue;
+      const t = textOf(p);
+      if (NO.test(t)) continue;
+      if (ART.test(t) || (src.isFound && ART_FOUND.test((p.tags || []).join(" ")))) { art++; continue; }
       if (discover && feed && !src.isFound) for (const b of [p["reblogged-from-name"], p["reblogged-root-name"]]) addFound(b);
       for (const img of photosOf(p)) {
         const k = keyOf(img);
@@ -393,6 +405,8 @@ async function fill(src) {
         src.buf.push({ img, k, url: p["url-with-slug"] || p.url, blog: name, kind: src.isFound ? "Found" : "" });
       }
     }
+    // A found blog that is mostly drawings is dropped for good.
+    if (src.isFound && art >= 4 && art >= (d.posts?.length || 0) / 3) { dropFound(src, name); return; }
     src.start = nextStart(src);
     if (!d.posts?.length) src.dead = true;
     note(src.blog + ": " + (d.posts?.length ?? 0) + " posts, " + fresh + " new photos");
@@ -401,8 +415,15 @@ async function fill(src) {
   } catch (e) { failed(src, e); }
   src.busy = false;
 }
+function dropFound(src, name) {
+  src.dead = true; src.buf.length = 0; src.busy = false;
+  found = found.filter(b => b !== src.blog); blocked = [...new Set([...blocked, src.blog])];
+  store.set("reedly.found2", found); store.set("reedly.blocked", blocked);
+  note(name + ": mostly drawings, removed");
+  mark(src.blog, groupOf(src), "bad", { msg: "Drawings, removed" });
+}
 function addFound(b) {
-  if (!b || !/^[a-z0-9-]+$/i.test(b) || BAD_NAME.test(b) || /deactivated/i.test(b)) return;
+  if (!b || !/^[a-z0-9-]+$/i.test(b) || BAD_NAME.test(b) || ART_NAME.test(b) || /deactivated/i.test(b)) return;
   b = b.toLowerCase();
   if (known().has(b)) return;
   found = [...found, b].slice(-300); store.set("reedly.found2", found);
