@@ -13,7 +13,7 @@
 <meta name="apple-mobile-web-app-title" content="Reedly">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <style>
-:root{--bg:#111;--card:#262626;--ink:#fff;--soft:#c8c8c8;--tif:#81D8D0;--onTif:#0B3B38;--barBg:#81D8D0;--barInk:#0B3B38;--bar:56px;--chips:0px}
+:root{--bg:#111;--card:#262626;--ink:#fff;--soft:#c8c8c8;--tif:#81D8D0;--onTif:#0B3B38;--barBg:#81D8D0;--barInk:#0B3B38;--bar:56px;--nav:64px;--chips:0px}
 html.night{--barBg:#0E3B38;--barInk:#81D8D0}
 *{box-sizing:border-box;min-width:0;margin:0}
 html,body{height:100%;overscroll-behavior:none;background:var(--bg);color:var(--ink);font:16px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow:hidden;-webkit-tap-highlight-color:transparent}
@@ -38,7 +38,7 @@ html.night .icon[aria-pressed=true]{background:rgba(255,255,255,.12)}
 
 #feed{position:fixed;inset:0;overflow-y:auto;-webkit-overflow-scrolling:touch;scroll-snap-type:y mandatory;overscroll-behavior:contain;scrollbar-width:none}
 #feed::-webkit-scrollbar{display:none}
-.slide{height:100dvh;scroll-snap-align:start;scroll-snap-stop:always;padding:calc(env(safe-area-inset-top) + var(--bar) + var(--chips) + 4px) 10px calc(env(safe-area-inset-bottom) + 10px);display:flex;transition:padding-top .25s ease}
+.slide{height:100dvh;scroll-snap-align:start;scroll-snap-stop:always;padding:calc(env(safe-area-inset-top) + var(--bar) + var(--chips) + 4px) 10px calc(env(safe-area-inset-bottom) + var(--nav) + 8px);display:flex;transition:padding-top .25s ease}
 body.full .slide{padding-top:calc(env(safe-area-inset-top) + 10px)}
 .card{position:relative;flex:1;border-radius:20px;overflow:hidden;background:var(--card);display:block;color:inherit;text-decoration:none;touch-action:pan-y;-webkit-touch-callout:none;user-select:none;-webkit-user-select:none;cursor:pointer}
 .card img{pointer-events:none;-webkit-user-drag:none}
@@ -63,9 +63,9 @@ body.full .slide{padding-top:calc(env(safe-area-inset-top) + 10px)}
 .burst{position:absolute;left:50%;top:50%;z-index:2;width:110px;height:110px;margin:-55px 0 0 -55px;display:grid;place-items:center;pointer-events:none;animation:pop .8s ease forwards}
 .burst svg{width:110px;height:110px;filter:drop-shadow(0 4px 18px rgba(0,0,0,.5))}
 @keyframes pop{0%{transform:scale(.3);opacity:0}25%{transform:scale(1.1);opacity:1}60%{transform:scale(1);opacity:1}100%{transform:scale(1.15);opacity:0}}
-#toast{position:fixed;left:50%;bottom:calc(env(safe-area-inset-bottom) + 24px);z-index:30;transform:translate(-50%,20px);max-width:calc(100% - 32px);padding:10px 16px;border-radius:20px;background:#f4f4f4;color:#111;font-size:14px;font-weight:600;opacity:0;pointer-events:none;transition:opacity .2s,transform .2s;text-align:center}
+#toast{position:fixed;left:50%;bottom:calc(env(safe-area-inset-bottom) + var(--nav) + 16px);z-index:30;transform:translate(-50%,20px);max-width:calc(100% - 32px);padding:10px 16px;border-radius:20px;background:#f4f4f4;color:#111;font-size:14px;font-weight:600;opacity:0;pointer-events:none;transition:opacity .2s,transform .2s;text-align:center}
 #toast.on{opacity:1;transform:translate(-50%,0)}
-#favView{position:fixed;inset:0;z-index:4;overflow-y:auto;background:var(--bg);padding:calc(env(safe-area-inset-top) + var(--bar) + 12px) max(10px,env(safe-area-inset-right)) calc(env(safe-area-inset-bottom) + 24px) max(10px,env(safe-area-inset-left))}
+#favView{position:fixed;inset:0;z-index:4;overflow-y:auto;background:var(--bg);padding:calc(env(safe-area-inset-top) + var(--bar) + 12px) max(10px,env(safe-area-inset-right)) calc(env(safe-area-inset-bottom) + var(--nav) + 16px) max(10px,env(safe-area-inset-left))}
 #favView[hidden],#viewer[hidden],#menu[hidden]{display:none}
 #favView h2{font-size:20px;margin:4px 6px 2px}
 #favView p{color:var(--soft);font-size:14px;margin:0 6px 12px}
@@ -90,7 +90,7 @@ body.full .slide{padding-top:calc(env(safe-area-inset-top) + 10px)}
 .card .meta b{color:var(--ink);font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .note pre{margin-top:14px;font:12px/1.5 ui-monospace,monospace;color:#9a9a9a;white-space:pre-wrap;text-align:left}
 .tail{height:100dvh;scroll-snap-align:start;display:grid;place-items:center;color:var(--soft);font-size:15px}
-#statusView{position:fixed;inset:0;z-index:4;overflow-y:auto;background:var(--bg);padding:calc(env(safe-area-inset-top) + var(--bar) + 12px) max(16px,env(safe-area-inset-right)) calc(env(safe-area-inset-bottom) + 24px) max(16px,env(safe-area-inset-left))}
+#statusView{position:fixed;inset:0;z-index:4;overflow-y:auto;background:var(--bg);padding:calc(env(safe-area-inset-top) + var(--bar) + 12px) max(16px,env(safe-area-inset-right)) calc(env(safe-area-inset-bottom) + var(--nav) + 16px) max(16px,env(safe-area-inset-left))}
 #statusView[hidden]{display:none}
 .sum{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px;margin-bottom:14px}
 .sum div{background:#1d1d1d;border-radius:14px;padding:12px 14px}
@@ -122,6 +122,13 @@ body.full .slide{padding-top:calc(env(safe-area-inset-top) + 10px)}
 #splash svg{width:132px;height:132px;animation:rise .9s ease both}
 #splash b{font:400 40px/1 Georgia,"Times New Roman",serif;color:#81D8D0;letter-spacing:.06em;animation:rise .9s .15s ease both}
 @keyframes rise{from{opacity:0;transform:translateY(10px) scale(.96)}to{opacity:1;transform:none}}
+#tabs{position:fixed;left:0;right:0;bottom:0;z-index:6;display:flex;background:var(--barBg);color:var(--barInk);height:calc(var(--nav) + env(safe-area-inset-bottom));padding:0 max(6px,env(safe-area-inset-right)) env(safe-area-inset-bottom) max(6px,env(safe-area-inset-left));transition:background .4s}
+.tab{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;font-size:11px;font-weight:600;opacity:.72}
+.tab svg{width:24px;height:24px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.tab[aria-pressed=true]{opacity:1}
+.tab[aria-pressed=true] svg{stroke-width:2.6}
+.tab[aria-pressed=true] span{font-weight:800}
+.tab:focus-visible{outline:2px solid var(--barInk);outline-offset:-4px;border-radius:12px}
 </style>
 </head>
 <body>
@@ -129,11 +136,6 @@ body.full .slide{padding-top:calc(env(safe-area-inset-top) + 10px)}
 <header>
   <div class="bar">
     <h1><svg class="crest" viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="32" r="32" fill="#0B3B38"/><circle cx="32" cy="32" r="26" fill="none" stroke="#E6C88A" stroke-width="1.6"/><circle cx="32" cy="32" r="23" fill="none" stroke="#81D8D0" stroke-width="0.9"/><text x="32" y="32" dy="0.35em" text-anchor="middle" font-family="Georgia,'Times New Roman',FreeSerif,serif" font-size="34" fill="#81D8D0">R</text></svg>Reedly</h1>
-    <button class="icon" id="home" aria-label="Home"><svg viewBox="0 0 24 24"><path d="M3 11 12 3l9 8M5 9.5V21h5v-6h4v6h5V9.5"/></svg></button>
-    <button class="icon" id="favBtn" aria-label="Favorites" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M12 20.5 4.3 13a4.9 4.9 0 0 1 7-7l.7.7.7-.7a4.9 4.9 0 0 1 7 7z"/></svg></button>
-    <button class="icon" id="shuffle" aria-label="Shuffle"><svg viewBox="0 0 24 24"><path d="M16 3h5v5M4 20 21 3M21 16v5h-5M15 15l6 6M4 4l5 5"/></svg></button>
-    <button class="icon" id="statusBtn" aria-label="Status" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M3 12h4l3-8 4 16 3-8h4"/></svg></button>
-    <button class="icon" id="manage" aria-label="Blogs"><svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h10"/></svg></button>
   </div>
 </header>
 
@@ -150,6 +152,12 @@ body.full .slide{padding-top:calc(env(safe-area-inset-top) + 10px)}
 </div>
 <div id="menu" hidden role="dialog" aria-modal="true"><div class="panel" id="menuPanel"></div></div>
 <div id="toast" role="status" aria-live="polite"></div>
+<nav id="tabs" aria-label="Reedly">
+  <button class="tab" id="home" aria-label="Home" aria-pressed="true"><svg viewBox="0 0 24 24"><path d="M3 11 12 3l9 8M5 9.5V21h5v-6h4v6h5V9.5"/></svg><span>Home</span></button>
+  <button class="tab" id="favBtn" aria-label="Favorites" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M12 20.5 4.3 13a4.9 4.9 0 0 1 7-7l.7.7.7-.7a4.9 4.9 0 0 1 7 7z"/></svg><span>Favorites</span></button>
+  <button class="tab" id="statusBtn" aria-label="Status" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M3 12h4l3-8 4 16 3-8h4"/></svg><span>Status</span></button>
+  <button class="tab" id="manage" aria-label="Blogs" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h10"/></svg><span>Blogs</span></button>
+</nav>
 <main id="feed"><div class="note"><div>Loading photos…<pre id="status"></pre></div></div></main>
 
 <div id="sheet" role="dialog" aria-modal="true" aria-labelledby="sheetTitle">
@@ -636,13 +644,16 @@ function showView(v) {
   view = v; els.status.hidden = v !== "status"; els.favView.hidden = v !== "favs";
   document.getElementById("statusBtn").setAttribute("aria-pressed", v === "status");
   document.getElementById("favBtn").setAttribute("aria-pressed", v === "favs");
+  document.getElementById("home").setAttribute("aria-pressed", v === "feed");
   if (v === "status") drawStatus();
   if (v === "favs") drawFavs();
   setBar(true);
 }
+// Home: back to the photos, from the top, with a fresh feed.
 function goHome() {
-  showView("feed");
-  if (els.sheet.classList.contains("open")) document.getElementById("done").click();
+  showView("feed"); els.sheet.classList.remove("open"); document.getElementById("manage").setAttribute("aria-pressed", "false");
+  if (!viewer.hidden) history.back();
+  at = 0; startFeed();
 }
 document.getElementById("home").onclick = goHome;
 document.querySelector(".bar h1").onclick = goHome;
@@ -706,10 +717,9 @@ document.getElementById("addForm").onsubmit = e => {
 };
 document.getElementById("importBtn").onclick = () => document.getElementById("importFile").click();
 document.getElementById("importFile").onchange = e => { const fs = [...e.target.files]; e.target.value = ""; if (fs.length) importShots(fs); };
-document.getElementById("manage").onclick = () => { drawSaved(); drawList(); els.sheet.classList.add("open"); };
-document.getElementById("done").onclick = () => { els.sheet.classList.remove("open"); startFeed(); };
+document.getElementById("manage").onclick = () => { drawSaved(); drawList(); els.sheet.classList.add("open"); document.getElementById("manage").setAttribute("aria-pressed", "true"); };
+document.getElementById("done").onclick = () => { els.sheet.classList.remove("open"); document.getElementById("manage").setAttribute("aria-pressed", "false"); startFeed(); };
 els.sheet.onclick = e => { if (e.target === els.sheet) document.getElementById("done").click(); };
-document.getElementById("shuffle").onclick = () => startFeed();
 
 // ---- Taps on a photo: tap opens it full size, double-tap hearts it, hold opens a menu ----
 const HEART_SVG = '<svg viewBox="0 0 24 24"><path d="M12 20.5 4.3 13a4.9 4.9 0 0 1 7-7l.7.7.7-.7a4.9 4.9 0 0 1 7 7z"/></svg>';
