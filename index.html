@@ -89,6 +89,7 @@ body.full .slide{padding-top:calc(env(safe-area-inset-top) + 10px)}
 .svbtns{display:flex;gap:8px;margin:0 6px 14px}
 .svbtns button{flex:1;height:44px;border-radius:22px;background:#2a2a2a;font-weight:700;font-size:14px}
 .svbtns button:first-child{background:var(--tif);color:var(--onTif)}
+#svZip{background:#2a2a2a!important;color:#fff!important}
 #svCheck{background:#1b1b1b;border-radius:16px;padding:12px 6px 2px;margin-bottom:18px}
 #svSharpRow[hidden],#svCheck[hidden],#savedView[hidden]{display:none}
 #svCanvas{width:100%;height:auto;display:block;border-radius:10px;margin-bottom:10px}
@@ -207,6 +208,8 @@ html.night .tab[aria-pressed=true]{background:rgba(129,216,208,.16)}
   <h2 id="svTitle">Saved photos</h2>
   <p>Photos cut from your screenshots. They stay on this phone. <span id="svStore"></span></p>
   <div class="svbtns"><button id="svTest">Test a screenshot</button><button id="svImport">Import screenshots</button></div>
+  <div class="svbtns"><button id="svZip">Import a zip of screenshots</button></div>
+  <input type="file" id="zipFile" accept=".zip,application/zip,application/x-zip-compressed" hidden>
   <div class="svbtns" id="svSharpRow" hidden><button id="svSharp">Sharpen my earlier saved photos</button></div>
   <input type="file" id="svTestFile" accept="image/*" hidden>
   <div id="svCheck" hidden>
@@ -513,7 +516,7 @@ async function importShots(files) {
   for (const f of files) {
     shots++; say("Cutting screenshot " + shots + " of " + files.length + "… " + added + " new photos, " + dup + " repeats skipped. Keep Reedly open.");
     try {
-      const url = URL.createObjectURL(f), img = new Image(); img.src = url; await img.decode();
+      const b = f.blob ? await f.blob() : f, url = URL.createObjectURL(b), img = new Image(); img.src = url; await img.decode();
       for (const cv of tiles(img)) {
         const k = "s" + fingerprint(cv);
         if (have.has(k)) { dup++; continue; }
@@ -991,6 +994,52 @@ document.getElementById("svSharp").onclick = async () => {
 };
 document.getElementById("svTest").onclick = () => document.getElementById("svTestFile").click();
 document.getElementById("svImport").onclick = () => document.getElementById("importFile").click();
+document.getElementById("svZip").onclick = () => document.getElementById("zipFile").click();
+document.getElementById("zipFile").onchange = async e => {
+  const f = e.target.files[0]; e.target.value = ""; if (!f) return;
+  const hint = document.getElementById("svHint"); hint.textContent = "Opening the zip…";
+  try { const shots = await zipImages(f); if (!shots.length) { hint.textContent = "No pictures found in that zip."; return; } await importShots(shots); }
+  catch (err) { hint.textContent = "Couldn't open that zip: " + err.message; }
+};
+// Reads pictures out of a zip one at a time, straight from the file, so even a 1 GB zip never sits in memory whole.
+async function zipImages(file) {
+  const u8 = async (a, n) => new Uint8Array(await file.slice(a, a + n).arrayBuffer());
+  const tailLen = Math.min(file.size, 65557), tail = await u8(file.size - tailLen, tailLen);
+  let e = -1; for (let i = tail.length - 22; i >= 0; i--) if (tail[i] === 0x50 && tail[i + 1] === 0x4b && tail[i + 2] === 5 && tail[i + 3] === 6) { e = i; break; }
+  if (e < 0) throw new Error("it doesn't look like a zip");
+  const dv = new DataView(tail.buffer, tail.byteOffset);
+  let count = dv.getUint16(e + 10, true), cdSize = dv.getUint32(e + 12, true), cdOff = dv.getUint32(e + 16, true);
+  if (cdOff === 0xffffffff || count === 0xffff) {   // ZIP64, for very large zips
+    const l = e - 20; if (l < 0 || dv.getUint32(l, true) !== 0x07064b50) throw new Error("unsupported zip");
+    const z = new DataView((await u8(Number(dv.getBigUint64(l + 8, true)), 56)).buffer);
+    count = Number(z.getBigUint64(32, true)); cdSize = Number(z.getBigUint64(40, true)); cdOff = Number(z.getBigUint64(48, true));
+  }
+  const cd = await u8(cdOff, cdSize), c = new DataView(cd.buffer), out = [], td = new TextDecoder();
+  for (let p = 0, n = 0; n < count && p + 46 <= cd.length; n++) {
+    if (c.getUint32(p, true) !== 0x02014b50) break;
+    const method = c.getUint16(p + 10, true), nl = c.getUint16(p + 28, true), xl = c.getUint16(p + 30, true), cl = c.getUint16(p + 32, true);
+    let csize = c.getUint32(p + 20, true), off = c.getUint32(p + 42, true);
+    const name = td.decode(cd.subarray(p + 46, p + 46 + nl));
+    if (csize === 0xffffffff || off === 0xffffffff) {   // sizes kept in the ZIP64 extra field
+      const ex = new DataView(cd.buffer, p + 46 + nl, xl); let q = 0;
+      while (q + 4 <= xl) { const id = ex.getUint16(q, true), sz = ex.getUint16(q + 2, true);
+        if (id === 1) { let r = q + 4; if (c.getUint32(p + 24, true) === 0xffffffff) r += 8; if (csize === 0xffffffff) { csize = Number(ex.getBigUint64(r, true)); r += 8; } if (off === 0xffffffff) off = Number(ex.getBigUint64(r, true)); }
+        q += 4 + sz; }
+    }
+    p += 46 + nl + xl + cl;
+    if (!/\.(png|jpe?g|webp|heic|gif)$/i.test(name) || /(^|\/)(__MACOSX|\.)/.test(name)) continue;
+    out.push({ name, method, csize, off });
+  }
+  out.sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }));
+  // Each picture is read only when its turn comes.
+  return out.map(z => ({ name: z.name, async blob() {
+    const h = new DataView((await u8(z.off, 30)).buffer), start = z.off + 30 + h.getUint16(26, true) + h.getUint16(28, true);
+    const raw = file.slice(start, start + z.csize);
+    if (z.method === 0) return raw;
+    if (z.method === 8) return new Response(raw.stream().pipeThrough(new DecompressionStream("deflate-raw"))).blob();
+    throw new Error("unsupported compression in " + z.name);
+  } }));
+}
 document.getElementById("svDone").onclick = () => { document.getElementById("svCheck").hidden = true; svTest = null; };
 document.getElementById("svSave").onclick = async () => {
   if (!svTest) return; const f = svTest; document.getElementById("svCheck").hidden = true; svTest = null;
