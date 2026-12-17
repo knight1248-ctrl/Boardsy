@@ -427,6 +427,7 @@ const arenaQ = store.get("reedly.arenaQ", ARENA_Q);
 const OFF_TOPIC = new RegExp("\\b(web|website|websites|ui|ux|app|apps|interface|font|fonts|logo|branding|css|code|dashboard" + (allowArt ? "" : "|typography|type|graphic|poster|illustration|illustrations|drawing|drawings|anime|manga|cartoon|cartoons|comics|sketchbook|character") + ")\\b", "i");
 let arena = store.get("reedly.arena3", { at: 0, boards: [] });
 let useArena = store.get("reedly.useArena", true);
+let useMore = store.get("reedly.useMore", true);
 let arenaHidden = store.get("reedly.arenaHidden", []);
 const fetchT = (url, ms = 12000) => { const c = new AbortController(), t = setTimeout(() => c.abort(), ms); return fetch(url, { signal: c.signal }).finally(() => clearTimeout(t)); };
 async function arenaBoards() {
@@ -602,13 +603,14 @@ function failed(src, e) {
   if (src.fails >= 3) { src.dead = true; mark(src.blog, groupOf(src), "bad", { msg: e.message }); }
   else { src.retryAt = Date.now() + 8000 * src.fails; mark(src.blog, groupOf(src), "busy", { msg: "retrying" }); setTimeout(() => { if (!els.status.hidden) drawStatus(); }, 8000 * src.fails + 100); }
 }
-const groupOf = src => src.saved ? "Your blogs" : src.arena ? "Are.na boards" : src.sub ? "Reddit" : src.isFound ? "Found blogs" : "Your blogs";
+const groupOf = src => src.ext === "bsky" ? "Bluesky feeds" : src.ext === "commons" ? "Wikimedia" : src.saved ? "Your blogs" : src.arena ? "Are.na boards" : src.sub ? "Reddit" : src.isFound ? "Found blogs" : "Your blogs";
 async function fill(src) {
   if (src.busy || src.dead || src.start >= src.total) return;
   src.busy = true;
   const before = src.buf.length, r0 = stat.get(src.blog);
   mark(src.blog, groupOf(src), "busy");
   if (src.saved) { try { await fillSaved(src); mark("Saved photos", "Your blogs", "ok", { photos: (r0?.photos || 0) + src.buf.length - before }); } catch (e) { src.dead = true; } src.busy = false; return; }
+  if (src.ext) { try { const n = await fillExt(src); src.fails = 0; mark(src.blog, groupOf(src), "ok", { photos: (r0?.photos || 0) + n, msg: "" }); } catch (e) { failed(src, e); } src.busy = false; return; }
   if (src.arena) { try { await fillArena(src); src.fails = 0; mark(src.blog, groupOf(src), "ok", { photos: (r0?.photos || 0) + src.buf.length - before, msg: "" }); } catch (e) { failed(src, e); } src.busy = false; return; }
   if (src.sub) { try { await fillReddit(src); } catch (e) { src.dead = true; note("r/" + src.sub + ": " + e.message); } src.busy = false; return; }
   try {
@@ -671,6 +673,7 @@ function startFeed() {
   savedKeys().then(ks => { if (ks.length && feed?.my === my) feed.sources.push(makeSaved()); }).catch(() => {});
   for (const x of sources) if (!stat.has(x.blog)) mark(x.blog, groupOf(x), "wait");
   if (useArena && arena.boards.length && Date.now() - arena.at < 7 * 864e5) for (const q of arenaQ) if (!stat.has("search: " + q)) mark("search: " + q, "Are.na search", "ok", { msg: "saved from earlier" });
+  if (useMore) startExt(my);
   if (useArena) arenaBoards().then(bs => { if (feed?.my === my) for (const b of bs) { const x = makeArena(b); feed.sources.push(x); mark(x.blog, "Are.na boards", "wait"); } });
   queued.clear();
   els.feed.innerHTML = '<div class="note" id="loadingNote"><div>Loading photos…<pre id="status"></pre></div></div>'; els.feed.scrollTop = 0;
@@ -682,11 +685,12 @@ const live = s => !s.dead && s.start < s.total;
 // Sources of the last few cards: the next card comes from somewhere else when it can.
 let recentSrc = [];
 function pickReady(f, avoid) {
-  const has = s => s.buf.length && !(avoid && avoid.includes(s)), mine = f.sources.filter(s => has(s) && !s.isFound && !s.arena),
+  const has = s => s.buf.length && !(avoid && avoid.includes(s)), mine = f.sources.filter(s => has(s) && !s.isFound && !s.arena && !s.ext && !s.saved),
+    ext = f.sources.filter(s => has(s) && s.ext),
     boards = f.sources.filter(s => has(s) && s.arena), theirs = f.sources.filter(s => has(s) && s.isFound), saved = f.sources.filter(s => has(s) && s.saved);
   const r = Math.random();
   if (saved.length && Math.random() < 0.15) return saved[0];
-  const pool = boards.length && (r < 0.2 || (!mine.length && !theirs.length)) ? boards : theirs.length && (r < 0.32 || !mine.length) ? theirs : mine.length ? mine : boards;
+  const pool = boards.length && (r < 0.16 || (!mine.length && !theirs.length && !ext.length)) ? boards : ext.length && ((r >= 0.16 && r < 0.32) || (!mine.length && !theirs.length)) ? ext : theirs.length && (r < 0.42 || !mine.length) ? theirs : mine.length ? mine : ext.length ? ext : boards;
   return pool.length ? wpick(pool) : undefined;
 }
 function toLoad(f, n) {
@@ -694,8 +698,8 @@ function toLoad(f, n) {
   const saved = empty.filter(s => s.saved);
   if (saved.length && Math.random() < 0.4) return [saved[0], ...empty.filter(s => !s.saved).slice(0, n - 1)];
   const wshuffle = a => a.map(s => [Math.random() ** (1 / weight(s)), s]).sort((x, y) => y[0] - x[0]).map(x => x[1]);
-  const mine = wshuffle(empty.filter(s => !s.isFound && !s.arena && !s.saved)), theirs = empty.filter(s => s.isFound), boards = empty.filter(s => s.arena);
-  return shuffle([...mine.slice(0, n), ...(Math.random() < 0.5 ? shuffle(boards).slice(0, 1) : []), ...(Math.random() < 0.3 ? shuffle(theirs).slice(0, 1) : [])]).slice(0, n);
+  const mine = wshuffle(empty.filter(s => !s.isFound && !s.arena && !s.saved && !s.ext)), theirs = empty.filter(s => s.isFound), boards = empty.filter(s => s.arena), ext = wshuffle(empty.filter(s => s.ext));
+  return shuffle([...mine.slice(0, n), ...(Math.random() < 0.5 ? shuffle(boards).slice(0, 1) : []), ...(Math.random() < 0.5 ? ext.slice(0, 1) : []), ...(Math.random() < 0.3 ? shuffle(theirs).slice(0, 1) : [])]).slice(0, n);
 }
 const ready = f => f.sources.reduce((a, s) => a + s.buf.length, 0);
 let loading = false, autoRuns = 0;
@@ -769,14 +773,15 @@ function drawStatus() {
   const rows = [...stat.entries()], by = g => rows.filter(([, r]) => r.group === g);
   const count = (g, st) => by(g).filter(([, r]) => r.state === st).length;
   const sum = document.getElementById("sum"); sum.innerHTML = "";
-  for (const [label, g] of [["Your blogs", "Your blogs"], ["Found blogs", "Found blogs"], ["Are.na boards", "Are.na boards"]]) {
+  for (const [label, g] of [["Your blogs", "Your blogs"], ["Found blogs", "Found blogs"], ["Are.na boards", "Are.na boards"], ["Bluesky feeds", "Bluesky feeds"], ["Wikimedia", "Wikimedia"]]) {
+    if (!by(g).length) continue;
     const d = document.createElement("div"), b = document.createElement("b"), sp = document.createElement("span");
     b.textContent = count(g, "ok") + " / " + by(g).length; sp.textContent = label + " loading" + (count(g, "bad") ? " · " + count(g, "bad") + " blocked" : "");
     d.append(b, sp); sum.append(d);
   }
   const groups = document.getElementById("groups"); groups.innerHTML = "";
   const order = { bad: 0, busy: 1, ok: 2, wait: 3 };
-  for (const g of ["Are.na search", "Are.na boards", "Your blogs", "Found blogs"]) {
+  for (const g of ["Bluesky search", "Bluesky feeds", "Wikimedia", "Are.na search", "Are.na boards", "Your blogs", "Found blogs"]) {
     const list = by(g).sort((a, b) => order[a[1].state] - order[b[1].state] || a[0].localeCompare(b[0]));
     if (!list.length) continue;
     const box = document.createElement("div"); box.className = "grp";
@@ -785,7 +790,7 @@ function drawStatus() {
       const row = document.createElement("div"); row.className = "src";
       const dot = document.createElement("i"); dot.className = r.state;
       const n = document.createElement("span"); n.textContent = name;
-      const m = document.createElement("em"); m.textContent = r.state === "bad" ? r.msg : r.state === "ok" ? (g === "Are.na search" ? r.msg : r.photos + " photos") : r.msg === "retrying" ? "retrying…" : LABEL[r.state];
+      const m = document.createElement("em"); m.textContent = r.state === "bad" ? r.msg : r.state === "ok" ? (g.endsWith("search") ? r.msg : r.photos + " photos") : r.msg === "retrying" ? "retrying…" : LABEL[r.state];
       row.append(dot, n, m); box.append(row);
     }
     groups.append(box);
@@ -853,6 +858,11 @@ function drawList() {
   const ab = document.createElement("button"); ab.textContent = useArena ? "On" : "Off"; ab.setAttribute("aria-pressed", useArena);
   ab.onclick = () => { useArena = !useArena; store.set("reedly.useArena", useArena); drawList(); };
   a.append(as, ab); els.list.append(a);
+  const m = document.createElement("div"); m.className = "row";
+  const ms = document.createElement("span"); ms.textContent = "Bluesky & Wikimedia photos";
+  const mb = document.createElement("button"); mb.textContent = useMore ? "On" : "Off"; mb.setAttribute("aria-pressed", useMore);
+  mb.onclick = () => { useMore = !useMore; store.set("reedly.useMore", useMore); drawList(); };
+  m.append(ms, mb); els.list.append(m);
   els.list.append(head("Your blogs (" + blogs.length + ")"));
   for (const name of blogs) els.list.append(row(name, "Remove", () => { blogs = blogs.filter(b => b !== name); blocked = [...blocked, name]; store.set("reedly.blogs", blogs); store.set("reedly.blocked", blocked); drawList(); }));
   if (found.length) {
@@ -885,24 +895,24 @@ els.sheet.onclick = e => { if (e.target === els.sheet) document.getElementById("
 
 // ---- Interests: what a new phone starts with. Blogs are Tumblr blogs; searches are Are.na. ----
 const TOPICS = [
-  { id: "luxury", name: "Luxury & old money", blogs: ["luxoffux", "subtleclassy", "overclassy", "livesunique", "thelavishsociety", "superior-luxxxury", "lavishlawyer", "viciousclass", "luxware", "wearevanity", "lustingupon", "glowust"], q: ["old money", "quiet luxury", "luxury lifestyle", "yachts"] },
-  { id: "cars", name: "Sports & luxury cars", blogs: ["automaniac-x", "envyavenue"], q: ["supercars", "classic cars", "porsche", "car photography"] },
-  { id: "f1", name: "F1 & racing", blogs: [], q: ["formula 1", "motorsport", "racing", "le mans"] },
-  { id: "architecture", name: "Architecture", blogs: ["cityrulers", "formlab", "europian"], q: ["modern architecture", "brutalism", "skyscrapers", "house design"] },
-  { id: "interiors", name: "Interiors & homes", blogs: ["ocea", "florial"], q: ["interior design", "minimal interior", "luxury homes"] },
-  { id: "fashion", name: "Women's fashion", blogs: ["blogmoderne", "arrogant-elegant", "modedamour", "modence", "chanelrohses", "adornstudio"], q: ["fashion editorial", "runway", "vintage fashion"] },
-  { id: "models", name: "Models & glamour", blogs: ["gorgeousfemininity", "hellomybombshells", "modelcoutureee", "miamlsunshine"], q: ["fashion photography", "portrait photography"] },
-  { id: "menswear", name: "Menswear", blogs: ["luxur-man", "thesixthduke", "nxstyle"], q: ["modern gentleman", "minimalist menswear", "tailoring"] },
-  { id: "watches", name: "Watches", blogs: [], q: ["watches", "horology"] },
-  { id: "minimal", name: "Minimal desks & gear", blogs: ["linxfilter", "cknd", "azearr", "kayabacot"], q: ["minimalist workspace", "desk setup", "flat lay", "everyday carry"] },
-  { id: "travel", name: "Travel", blogs: ["out-andabout"], q: ["travel photography", "beaches", "hotels"] },
-  { id: "nature", name: "Nature & landscapes", blogs: [], q: ["landscape photography", "mountains", "forest", "ocean"] },
-  { id: "food", name: "Food & drink", blogs: [], q: ["food photography", "restaurants", "coffee", "cocktails"] },
-  { id: "street", name: "Sneakers & streetwear", blogs: [], q: ["sneakers", "streetwear"] },
-  { id: "tech", name: "Tech & cameras", blogs: [], q: ["tech gear", "camera", "industrial design"] },
-  { id: "photo", name: "Photography", blogs: [], q: ["film photography", "street photography", "black and white photography"] },
-  { id: "fitness", name: "Fitness & sport", blogs: [], q: ["fitness", "athletes", "surfing"] },
-  { id: "art", name: "Art & illustration", blogs: [], q: ["illustration", "painting", "graphic design"] },
+  { id: "luxury", name: "Luxury & old money", blogs: ["luxoffux", "subtleclassy", "overclassy", "livesunique", "thelavishsociety", "superior-luxxxury", "lavishlawyer", "viciousclass", "luxware", "wearevanity", "lustingupon", "glowust"], q: ["old money", "quiet luxury", "luxury lifestyle", "yachts"], bq: ["luxury", "old money", "yachts"], wq: ["yacht", "luxury hotel", "Monaco"] },
+  { id: "cars", name: "Sports & luxury cars", blogs: ["automaniac-x", "envyavenue"], q: ["supercars", "classic cars", "porsche", "car photography"], bq: ["supercars", "cars", "classic cars", "car photography"], wq: ["Ferrari", "Porsche", "Lamborghini", "classic car"] },
+  { id: "f1", name: "F1 & racing", blogs: [], q: ["formula 1", "motorsport", "racing", "le mans"], bq: ["formula 1", "f1", "motorsport"], wq: ["Formula One car", "Grand Prix"] },
+  { id: "architecture", name: "Architecture", blogs: ["cityrulers", "formlab", "europian"], q: ["modern architecture", "brutalism", "skyscrapers", "house design"], bq: ["architecture photography", "architecture"], wq: ["skyscraper", "modern architecture", "villa"] },
+  { id: "interiors", name: "Interiors & homes", blogs: ["ocea", "florial"], q: ["interior design", "minimal interior", "luxury homes"], bq: ["interior design"], wq: ["interior", "palace interior"] },
+  { id: "fashion", name: "Women's fashion", blogs: ["blogmoderne", "arrogant-elegant", "modedamour", "modence", "chanelrohses", "adornstudio"], q: ["fashion editorial", "runway", "vintage fashion"], bq: ["fashion photography", "fashion"], wq: [] },
+  { id: "models", name: "Models & glamour", blogs: ["gorgeousfemininity", "hellomybombshells", "modelcoutureee", "miamlsunshine"], q: ["fashion photography", "portrait photography"], bq: [], wq: [] },
+  { id: "menswear", name: "Menswear", blogs: ["luxur-man", "thesixthduke", "nxstyle"], q: ["modern gentleman", "minimalist menswear", "tailoring"], bq: ["menswear"], wq: [] },
+  { id: "watches", name: "Watches", blogs: [], q: ["watches", "horology"], bq: ["watches"], wq: ["wristwatch"] },
+  { id: "minimal", name: "Minimal desks & gear", blogs: ["linxfilter", "cknd", "azearr", "kayabacot"], q: ["minimalist workspace", "desk setup", "flat lay", "everyday carry"], bq: ["minimalism", "desk setup"], wq: [] },
+  { id: "travel", name: "Travel", blogs: ["out-andabout"], q: ["travel photography", "beaches", "hotels"], bq: ["travel photography"], wq: ["beach", "old town"] },
+  { id: "nature", name: "Nature & landscapes", blogs: [], q: ["landscape photography", "mountains", "forest", "ocean"], bq: ["nature photography", "landscape photography"], wq: ["landscape", "mountains"] },
+  { id: "food", name: "Food & drink", blogs: [], q: ["food photography", "restaurants", "coffee", "cocktails"], bq: ["food photography"], wq: ["cuisine"] },
+  { id: "street", name: "Sneakers & streetwear", blogs: [], q: ["sneakers", "streetwear"], bq: ["sneakers"], wq: [] },
+  { id: "tech", name: "Tech & cameras", blogs: [], q: ["tech gear", "camera", "industrial design"], bq: ["tech", "cameras"], wq: ["camera"] },
+  { id: "photo", name: "Photography", blogs: [], q: ["film photography", "street photography", "black and white photography"], bq: ["photography", "street photography", "film photography"], wq: [] },
+  { id: "fitness", name: "Fitness & sport", blogs: [], q: ["fitness", "athletes", "surfing"], bq: ["fitness", "surfing"], wq: ["surfing"] },
+  { id: "art", name: "Art & illustration", blogs: [], q: ["illustration", "painting", "graphic design"], bq: ["art"], wq: ["painting"] },
 ];
 const MINE = ["luxury", "cars", "f1", "architecture", "interiors", "fashion", "models", "menswear", "watches", "minimal"];
 function openPicker(again) {
@@ -931,6 +941,71 @@ function openPicker(again) {
   };
 }
 document.getElementById("pickClose").onclick = () => { document.getElementById("picker").hidden = true; };
+
+// ---- More sources: Bluesky photo feeds and Wikimedia Commons' best photos, picked from your interests ----
+const pickedTopics = () => TOPICS.filter(t => (store.get("reedly.interests", null) || MINE).includes(t.id));
+const BAD_FEED = /software|coding|\bcode\b|\bdev\b|politic|news|nsfw|porn|nude|naked|furry|hentai|onlyfans|18\+|lewd|spicy|thirst|boob|\bass\b|kink|fetish/i;
+const BAD_LABEL = new Set(["porn", "sexual", "nudity", "graphic-media", "gore", "nsfl", "!no-unauthenticated", "!hide", "!warn", "sexual-figurative"]);
+let bsky = store.get("reedly.bsky1", { at: 0, feeds: [] });
+async function bskyFeeds() {
+  if (bsky.feeds.length && Date.now() - bsky.at < 7 * 864e5) return bsky.feeds;
+  const qs = [...new Set(pickedTopics().flatMap(t => t.bq))], feeds = [], seenUri = new Set();
+  await Promise.all(qs.map(async q => {
+    try {
+      const r = await fetchT("https://public.api.bsky.app/xrpc/app.bsky.unspecced.getPopularFeedGenerators?limit=6&query=" + encodeURIComponent(q));
+      if (!r.ok) { mark("search: " + q, "Bluesky search", "bad", { msg: "status " + r.status }); return; }
+      const d = await r.json(); let n = 0;
+      for (const g of (d.feeds || []).sort((a, b) => (b.likeCount || 0) - (a.likeCount || 0))) {
+        const nm = (g.displayName || "") + " " + (g.description || "");
+        if (n >= 2 || seenUri.has(g.uri) || (g.likeCount || 0) < 10 || BAD_FEED.test(nm) || NO.test(nm) || ART.test(g.displayName || "") || (g.labels || []).some(l => BAD_LABEL.has(l.val))) continue;
+        seenUri.add(g.uri); feeds.push({ uri: g.uri, name: g.displayName, likes: g.likeCount }); n++;
+      }
+      mark("search: " + q, "Bluesky search", "ok", { msg: n + " feeds" });
+    } catch (e) { mark("search: " + q, "Bluesky search", "bad", { msg: e.message }); }
+  }));
+  if (feeds.length) { bsky = { at: Date.now(), feeds: feeds.slice(0, 20) }; store.set("reedly.bsky1", bsky); }
+  return bsky.feeds;
+}
+function makeExt(kind, id, name) { const s = makeSource((kind === "bsky" ? "bluesky · " : "wikimedia · ") + name, false); s.ext = kind; s.extId = id; s.total = 1e9; s.off = kind === "commons" ? Math.floor(Math.random() * 4) * 30 : 0; return s; }
+async function fillExt(src) {
+  let fresh = 0;
+  const add = (img, url, who, text, big) => {
+    if (!img || !/^https:\/\//.test(img) || NO.test(text) || ART.test(text)) return;
+    const k = hash(img); if (viewedSet.has(k) || queued.has(k)) return;
+    queued.add(k); fresh++;
+    src.buf.push({ img, k, url, blog: who, src: src.blog, tags: [], kind: src.ext === "bsky" ? "Bluesky" : "Wikimedia", big: big || null });
+  };
+  if (src.ext === "bsky") {
+    const r = await fetchT("https://public.api.bsky.app/xrpc/app.bsky.feed.getFeed?limit=40&feed=" + encodeURIComponent(src.extId) + (src.cursor ? "&cursor=" + encodeURIComponent(src.cursor) : ""));
+    if (!r.ok) throw new Error("status " + r.status);
+    const d = await r.json();
+    for (const it of d.feed || []) {
+      const p = it.post; if (!p) continue;
+      if ([...(p.labels || []), ...(p.author?.labels || [])].some(l => BAD_LABEL.has(l.val))) continue;
+      const e = p.embed, ims = e?.images || e?.media?.images || [];
+      const text = (p.record?.text || "") + " " + ims.map(i => i.alt || "").join(" ");
+      const link = "https://bsky.app/profile/" + (p.author?.handle || p.author?.did) + "/post/" + String(p.uri).split("/").pop();
+      for (const im of ims.slice(0, 2)) add(im.fullsize, link, "@" + (p.author?.handle || "bluesky"), text);
+    }
+    src.cursor = d.cursor; if (!d.cursor || !(d.feed || []).length) src.start = src.total;
+  } else {
+    const q = src.extId + " incategory:Featured_pictures_on_Wikimedia_Commons|Quality_images";
+    const r = await fetchT("https://commons.wikimedia.org/w/api.php?action=query&format=json&origin=*&generator=search&gsrnamespace=6&gsrlimit=30&gsroffset=" + src.off + "&gsrsearch=" + encodeURIComponent(q) + "&prop=imageinfo&iiprop=url%7Cmime&iiurlwidth=1600");
+    if (!r.ok) throw new Error("status " + r.status);
+    const d = await r.json(), pages = Object.values(d.query?.pages || {});
+    for (const pg of shuffle(pages)) {
+      const ii = pg.imageinfo?.[0]; if (!ii || !/image\/(jpeg|png)/.test(ii.mime || "")) continue;
+      add(ii.thumburl || ii.url, ii.descriptionurl, "Wikimedia · " + src.extId, pg.title || "");
+    }
+    if (d.continue?.gsroffset) src.off = d.continue.gsroffset; else if (src.off > 0 && !pages.length) src.off = 0; else src.start = src.total;
+  }
+  note(src.blog + ": " + fresh + " new photos");
+  return fresh;
+}
+function startExt(my) {
+  for (const q of [...new Set(pickedTopics().flatMap(t => t.wq))]) { const x = makeExt("commons", q, q); feed.sources.push(x); mark(x.blog, "Wikimedia", "wait"); }
+  bskyFeeds().then(fs => { if (feed?.my === my) for (const g of fs) { const x = makeExt("bsky", g.uri, g.name); feed.sources.push(x); mark(x.blog, "Bluesky feeds", "wait"); } });
+}
 
 // ---- Backup: blogs, hearts, Favorites, taste and seen photos in one small file, to open on another phone ----
 const BK_KEYS = ["reedly.blogs", "reedly.found2", "reedly.blocked", "reedly.interests", "reedly.arenaQ", "reedly.allowArt", "reedly.arenaHidden", "reedly.hearts", "reedly.love", "reedly.likedTags", "reedly.seen"];
