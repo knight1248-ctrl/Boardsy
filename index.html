@@ -13,7 +13,7 @@
 <meta name="apple-mobile-web-app-title" content="Reedly">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <style>
-:root{--bg:#111;--card:#262626;--ink:#fff;--soft:#c8c8c8;--tif:#81D8D0;--onTif:#0B3B38;--barBg:#81D8D0;--barInk:#0B3B38;--bar:56px;--nav:64px;--chips:0px}
+:root{--bg:#111;--card:#262626;--ink:#fff;--soft:#c8c8c8;--tif:#81D8D0;--onTif:#0B3B38;--barBg:#81D8D0;--barInk:#0B3B38;--bar:56px;--nav:74px;--chips:0px}
 html.night{--barBg:#0E3B38;--barInk:#81D8D0}
 *{box-sizing:border-box;min-width:0;margin:0}
 html,body{height:100%;overscroll-behavior:none;background:var(--bg);color:var(--ink);font:16px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow:hidden;-webkit-tap-highlight-color:transparent}
@@ -23,8 +23,10 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
 header{position:fixed;inset:0 0 auto;z-index:5;padding-top:env(safe-area-inset-top);background:var(--barBg);color:var(--barInk);transition:transform .25s ease,background .4s}
 body.full header{transform:translateY(-100%)}
 .bar{height:var(--bar);display:flex;align-items:center;gap:4px;padding:0 max(8px,env(safe-area-inset-right)) 0 max(18px,env(safe-area-inset-left))}
-.bar h1{flex:1;font-size:22px;font-weight:800;letter-spacing:0;display:flex;align-items:center;gap:10px;cursor:pointer}
-.crest{flex:none;width:32px;height:32px}
+.bar h1{flex:1;text-align:center;font:400 27px/1 Georgia,"Times New Roman",serif;letter-spacing:.03em;cursor:pointer}
+#favBtn[aria-pressed=true] svg{fill:currentColor}
+.bar .icon{background:none!important}
+.crest{flex:none;width:30px;height:30px}
 html.night .crest circle:first-child{fill:#081F1D}
 .icon{width:44px;height:44px;border-radius:50%;display:grid;place-items:center}
 .icon:focus-visible,.chip:focus-visible{outline:2px solid var(--barInk);outline-offset:2px}
@@ -122,20 +124,25 @@ body.full .slide{padding-top:calc(env(safe-area-inset-top) + 10px)}
 #splash svg{width:132px;height:132px;animation:rise .9s ease both}
 #splash b{font:400 40px/1 Georgia,"Times New Roman",serif;color:#81D8D0;letter-spacing:.06em;animation:rise .9s .15s ease both}
 @keyframes rise{from{opacity:0;transform:translateY(10px) scale(.96)}to{opacity:1;transform:none}}
-#tabs{position:fixed;left:0;right:0;bottom:0;z-index:6;display:flex;background:var(--barBg);color:var(--barInk);height:calc(var(--nav) + env(safe-area-inset-bottom));padding:0 max(6px,env(safe-area-inset-right)) env(safe-area-inset-bottom) max(6px,env(safe-area-inset-left));transition:background .4s}
-.tab{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;font-size:11px;font-weight:600;opacity:.72}
-.tab svg{width:24px;height:24px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
-.tab[aria-pressed=true]{opacity:1}
-.tab[aria-pressed=true] svg{stroke-width:2.6}
-.tab[aria-pressed=true] span{font-weight:800}
-.tab:focus-visible{outline:2px solid var(--barInk);outline-offset:-4px;border-radius:12px}
+#tabs{position:fixed;left:max(14px,env(safe-area-inset-left));right:max(14px,env(safe-area-inset-right));bottom:calc(env(safe-area-inset-bottom) + 10px);z-index:6;height:60px;display:flex;gap:6px;padding:6px;border-radius:30px;background:var(--barBg);color:var(--barInk);box-shadow:0 6px 24px rgba(0,0,0,.45);transition:background .4s}
+.tab{flex:1;height:48px;border-radius:24px;display:grid;place-items:center;transition:background .2s}
+.tab svg{width:26px;height:26px;stroke:currentColor;fill:none;stroke-width:2.1;stroke-linecap:round;stroke-linejoin:round}
+.tab[aria-pressed=true]{background:rgba(11,59,56,.16)}
+html.night .tab[aria-pressed=true]{background:rgba(129,216,208,.16)}
+.tab[aria-pressed=true]:not(.me) svg{stroke-width:2.7}
+#home[aria-pressed=true] svg{fill:currentColor}
+.tab.me svg{width:32px;height:32px;stroke:none}
+.tab.me[aria-pressed=true] svg{outline:2px solid currentColor;outline-offset:2px;border-radius:50%}
+.tab:focus-visible{outline:2px solid var(--barInk);outline-offset:-4px}
 </style>
 </head>
 <body>
 <div id="splash" aria-hidden="true"><svg viewBox="0 0 64 64"><circle cx="32" cy="32" r="22" fill="none" stroke="#E6C88A" stroke-width="0.9"/><circle cx="32" cy="32" r="19.8" fill="none" stroke="#81D8D0" stroke-width="0.5"/><text x="32" y="32" dy="0.35em" text-anchor="middle" font-family="Georgia,'Times New Roman',FreeSerif,serif" font-size="29" fill="#81D8D0">R</text></svg><b>Reedly</b></div>
 <header>
   <div class="bar">
-    <h1><svg class="crest" viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="32" r="32" fill="#0B3B38"/><circle cx="32" cy="32" r="26" fill="none" stroke="#E6C88A" stroke-width="1.6"/><circle cx="32" cy="32" r="23" fill="none" stroke="#81D8D0" stroke-width="0.9"/><text x="32" y="32" dy="0.35em" text-anchor="middle" font-family="Georgia,'Times New Roman',FreeSerif,serif" font-size="34" fill="#81D8D0">R</text></svg>Reedly</h1>
+    <button class="icon" id="addTop" aria-label="Import screenshots"><svg viewBox="0 0 24 24"><path d="M12 4v16M4 12h16"/></svg></button>
+    <h1>Reedly</h1>
+    <button class="icon" id="favBtn" aria-label="Favorites" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M12 20.5 4.3 13a4.9 4.9 0 0 1 7-7l.7.7.7-.7a4.9 4.9 0 0 1 7 7z"/></svg></button>
   </div>
 </header>
 
@@ -153,10 +160,9 @@ body.full .slide{padding-top:calc(env(safe-area-inset-top) + 10px)}
 <div id="menu" hidden role="dialog" aria-modal="true"><div class="panel" id="menuPanel"></div></div>
 <div id="toast" role="status" aria-live="polite"></div>
 <nav id="tabs" aria-label="Reedly">
-  <button class="tab" id="home" aria-label="Home" aria-pressed="true"><svg viewBox="0 0 24 24"><path d="M3 11 12 3l9 8M5 9.5V21h5v-6h4v6h5V9.5"/></svg><span>Home</span></button>
-  <button class="tab" id="favBtn" aria-label="Favorites" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M12 20.5 4.3 13a4.9 4.9 0 0 1 7-7l.7.7.7-.7a4.9 4.9 0 0 1 7 7z"/></svg><span>Favorites</span></button>
-  <button class="tab" id="statusBtn" aria-label="Status" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M3 12h4l3-8 4 16 3-8h4"/></svg><span>Status</span></button>
-  <button class="tab" id="manage" aria-label="Blogs" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h10"/></svg><span>Blogs</span></button>
+  <button class="tab" id="home" aria-label="Home" aria-pressed="true"><svg viewBox="0 0 24 24"><path d="M4 10.5 12 4l8 6.5V20a1 1 0 0 1-1 1h-4.5v-6h-5v6H5a1 1 0 0 1-1-1z"/></svg></button>
+  <button class="tab" id="statusBtn" aria-label="Status" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M3 12h4l3-8 4 16 3-8h4"/></svg></button>
+  <button class="tab me" id="manage" aria-label="Blogs" aria-pressed="false"><svg class="crest" viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="32" r="32" fill="#0B3B38"/><circle cx="32" cy="32" r="26" fill="none" stroke="#E6C88A" stroke-width="1.6"/><circle cx="32" cy="32" r="23" fill="none" stroke="#81D8D0" stroke-width="0.9"/><text x="32" y="32" dy="0.35em" text-anchor="middle" font-family="Georgia,'Times New Roman',FreeSerif,serif" font-size="34" fill="#81D8D0">R</text></svg></button>
 </nav>
 <main id="feed"><div class="note"><div>Loading photos…<pre id="status"></pre></div></div></main>
 
@@ -657,6 +663,7 @@ function goHome() {
 }
 document.getElementById("home").onclick = goHome;
 document.querySelector(".bar h1").onclick = goHome;
+document.getElementById("addTop").onclick = () => { document.getElementById("manage").click(); document.getElementById("importFile").click(); };
 document.getElementById("statusBtn").onclick = () => showView(view === "status" ? "feed" : "status");
 document.getElementById("favBtn").onclick = () => showView(view === "favs" ? "feed" : "favs");
 // Tries every source once, so you can see at a glance which ones load.
