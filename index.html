@@ -955,7 +955,7 @@ async function drawSavedView() {
   catch { svAll = []; document.getElementById("svHint").textContent = "Saved photos aren't available in this browser."; return; }
   document.getElementById("svTitle").textContent = "Saved photos" + (svAll.length ? " (" + svAll.length.toLocaleString() + ")" : "");
   const old = svAll.filter(r => !r.hd).length; document.getElementById("svSharpRow").hidden = !old;
-  document.getElementById("svSharp").textContent = "Sharpen my " + old.toLocaleString() + " earlier saved photos";
+  document.getElementById("svSharp").textContent = "Sharpen the last " + old.toLocaleString() + " (the other " + (svAll.length - old).toLocaleString() + " already are)";
   storageLine().then(t => { const p = document.getElementById("svStore"); if (p) p.textContent = t; });
   document.getElementById("svHint").textContent = svAll.length ? "Newest first. Tap to see one full size, hold to delete it." : "None yet. Tap Test a screenshot to see how one gets cut, or Import screenshots to add them.";
   svPage();
@@ -990,7 +990,7 @@ document.getElementById("svSharp").onclick = async () => {
     if (++n % 10 === 0 || n === todo.length) hint.textContent = "Sharpening " + n.toLocaleString() + " of " + todo.length.toLocaleString() + "… keep Reedly open.";
   }
   try { await lock?.release(); } catch {}
-  btn.disabled = false; await drawSavedView(); hint.textContent = "Done: sharpened " + n.toLocaleString() + " photos.";
+  btn.disabled = false; await drawSavedView(); hint.textContent = "Done: all " + svAll.length.toLocaleString() + " saved photos are sharpened.";
 };
 document.getElementById("svTest").onclick = () => document.getElementById("svTestFile").click();
 document.getElementById("svImport").onclick = () => document.getElementById("importFile").click();
