@@ -307,6 +307,11 @@ let subs = [];   // Reddit blocks web apps from reading it, so it stays off
 let found = store.get("reedly.found2", []);       // blogs found through reblogs, same taste
 let blocked = store.get("reedly.blocked", []);   // blogs removed, never added back
 let discover = store.get("reedly.discover", true);
+if (!store.get("reedly.tidy1", false)) {
+  const bad = /(nsfw|nud|naked|porn|xxx|sex|tits|boob|fuck|slut|lewd|horny|kink|fetish|onlyfan|bdsm|bondage|blunt|weed|stoner|420|crack|drug|unalive|suicid|selfharm|kill|death|dope|gif|deact|choking|victim|gore|blood|spicy)/i;
+  const out = found.filter(b => bad.test(b)); found = found.filter(b => !bad.test(b)).slice(-120);
+  blocked = [...new Set([...blocked, ...out])]; store.set("reedly.found2", found); store.set("reedly.blocked", blocked); store.set("reedly.tidy1", true);
+}
 if (!store.get("reedly.noart1", false)) {
   const art = /(illust|drawing|draws|doodle|sketch|anime|manga|fanart|chibi|kawaii|comic|toon|-art$|^art-|artblog|pixel)/i;
   const out = ["maruti-bitamin", ...found.filter(b => art.test(b))];
@@ -322,7 +327,7 @@ const NEVER = /(?!)/;
 const ART = allowArt ? NEVER : /\b(illustrations?|illustrators?|drawings?|doodles?|sketch(es|book)?|digital art|traditional art|watercolou?rs?|gouache|anime|manga|fan ?art|chibi|kawaii|cartoons?|comics?|webtoon|character design|my art|my oc|ocs?|procreate|artists on tumblr|art ?blog|pixel art|furry)\b/i;
 const ART_FOUND = allowArt ? NEVER : /\b(art|artwork|artist|painting)\b/i;
 const ART_NAME = allowArt ? NEVER : /(illust|drawing|draws|doodle|sketch|anime|manga|fanart|chibi|kawaii|comic|toon|-art$|^art-|artblog|pixel)/i;
-const BAD_NAME = /(nsfw|nud|naked|porn|xxx|sex|tits|titty|boob|fuck|cum|slut|thot|lewd|horny|kink|fetish|onlyfan|18|xxx|choking|victim|gore|blood|feral|demon|monster|hentai|spicy)/i;
+const BAD_NAME = /(nsfw|nud|naked|porn|xxx|sex|tits|titty|boob|fuck|cum|slut|thot|lewd|horny|kink|fetish|onlyfan|18|xxx|choking|victim|gore|blood|feral|demon|monster|hentai|spicy|bdsm|bondage|blunt|weed|stoner|420|crack|drug|unalive|suicid|selfharm|self-harm|kill|death|dope|gif|deact)/i;
 
 // ---- Hearts: photos you double-tapped, and what they teach Reedly about your taste ----
 let hearts = store.get("reedly.hearts", []);      // newest first: { k, img, url, blog, src, saved, at }
@@ -357,7 +362,11 @@ function note(msg) { log.push(msg); const el = document.getElementById("status")
 // One script at a time, so a reply without the callback can't be mixed up with another blog's.
 let parallel = false;   // turns on after the first reply comes through its own callback
 let inFlight = 0; const waiting = [];
-const slot = () => inFlight < 4 ? (inFlight++, Promise.resolve()) : new Promise(r => waiting.push(r)).then(() => { inFlight++; });
+// Tumblr pushes back when asked too much at once. Requests go out a few at a time, a little apart,
+// and if many blogs fail together Reedly pauses all of Tumblr for a bit instead of marking them blocked.
+let tumblrPause = 0, lastStart = 0; const recentFails = [];
+const gate = async () => { for (;;) { const now = Date.now(), wait = Math.max(tumblrPause - now, lastStart + 150 - now); if (wait <= 0) { lastStart = now; return; } await new Promise(r => setTimeout(r, wait)); } };
+const slot = () => (inFlight < 3 ? (inFlight++, Promise.resolve()) : new Promise(r => waiting.push(r)).then(() => { inFlight++; })).then(gate);
 const free = () => { inFlight--; const n = waiting.shift(); if (n) n(); };
 function tumblr(blog, start, tagged) { if (parallel) return slot().then(() => tumblrOne(blog, start, tagged)).finally(free); const p = chain.then(() => tumblrOne(blog, start, tagged)); chain = p.catch(() => {}); return p; }
 function tumblrOne(blog, start, tagged) {
@@ -598,9 +607,20 @@ function nextStart(src) {
   return p * 20;
 }
 function failed(src, e) {
+  if (!src.arena && !src.ext && !src.saved) {
+    const now = Date.now(); recentFails.push(now); while (recentFails.length && recentFails[0] < now - 20000) recentFails.shift();
+    if (recentFails.length >= 5 || now < tumblrPause) {   // many at once: Tumblr is busy, not these blogs
+      if (now >= tumblrPause) { tumblrPause = now + 45000; note("Tumblr is busy, pausing 45 s"); }
+      src.retryAt = tumblrPause + Math.random() * 15000; mark(src.blog, groupOf(src), "busy", { msg: "retrying" }); return;
+    }
+  }
   src.fails++;
   note(src.blog + ": " + e.message + (src.fails < 3 ? " (will retry)" : ""));
-  if (src.fails >= 3) { src.dead = true; mark(src.blog, groupOf(src), "bad", { msg: e.message }); }
+  if (src.fails >= 3) {
+    src.dead = true; mark(src.blog, groupOf(src), "bad", { msg: e.message });
+    // A found blog that keeps failing on its own is gone or private: drop it so it doesn't come back.
+    if (src.isFound) { found = found.filter(b => b !== src.blog); blocked = [...new Set([...blocked, src.blog])]; store.set("reedly.found2", found); store.set("reedly.blocked", blocked); }
+  }
   else { src.retryAt = Date.now() + 8000 * src.fails; mark(src.blog, groupOf(src), "busy", { msg: "retrying" }); setTimeout(() => { if (!els.status.hidden) drawStatus(); }, 8000 * src.fails + 100); }
 }
 const groupOf = src => src.ext === "bsky" ? "Bluesky feeds" : src.ext === "commons" ? "Wikimedia" : src.saved ? "Your blogs" : src.arena ? "Are.na boards" : src.sub ? "Reddit" : src.isFound ? "Found blogs" : "Your blogs";
@@ -660,7 +680,7 @@ function addFound(b) {
   if (!b || !/^[a-z0-9-]+$/i.test(b) || BAD_NAME.test(b) || ART_NAME.test(b) || /deactivated/i.test(b)) return;
   b = b.toLowerCase();
   if (known().has(b)) return;
-  found = [...found, b].slice(-300); store.set("reedly.found2", found);
+  found = [...found, b].slice(-120); store.set("reedly.found2", found);
   feed?.sources.push(makeSource(b, true));
 }
 
@@ -722,7 +742,7 @@ async function more(n) {
     recentSrc.push(s); if (recentSrc.length > 8) recentSrc.shift();
   }
   if (f.my === token && ready(f) < 40) toLoad(f, 3).forEach(fill);   // stay ahead in the background
-  if (f.my === token && !f.count) { els.feed.innerHTML = '<div class="note"><div>No new photos right now.<pre id="status"></pre></div></div>'; note("page: " + location.protocol + "//" + location.host); }
+  if (f.my === token && !f.count) { els.feed.innerHTML = '<div class="note" id="emptyNote"><div>No new photos yet. Reedly keeps trying…<pre id="status"></pre></div></div>'; note("page: " + location.protocol + "//" + location.host); }
   loading = false;
   const t = document.getElementById("tail");   // still at the end card: keep going
   if (t && added && f.my === token && autoRuns++ < 3 && els.feed.scrollTop + els.feed.clientHeight > t.offsetTop + 10) setTimeout(() => more(8), 0);
@@ -735,7 +755,7 @@ const io = new IntersectionObserver(es => { for (const e of es) if (e.isIntersec
 const seenIO = new IntersectionObserver(es => { for (const e of es) if (e.isIntersecting) { markSeen(e.target.dataset.k); seenIO.unobserve(e.target); } }, { root: els.feed, threshold: 0.6 });
 function addCard(it, before) {
   feed.count++;
-  document.getElementById("loadingNote")?.remove();
+  document.getElementById("loadingNote")?.remove(); document.getElementById("emptyNote")?.remove();
   let tail = document.getElementById("tail");
   if (!tail) { tail = document.createElement("div"); tail.id = "tail"; tail.className = "tail"; tail.textContent = "Loading more photos…"; els.feed.append(tail); }
   const slide = document.createElement("section"); slide.className = "slide"; slide.dataset.k = it.k; slide.dataset.src = it.src || "";
@@ -761,6 +781,8 @@ const cols = () => { const g = getComputedStyle(els.feed).gridTemplateColumns; r
 els.feed.addEventListener("scroll", () => { if (els.feed.clientHeight === h0) at = Math.round(els.feed.scrollTop / Math.max(1, h0)) * c0; }, { passive: true });
 new ResizeObserver(() => { const h = els.feed.clientHeight, c = cols(); if (h && (h !== h0 || c !== c0)) { h0 = h; c0 = c; els.feed.scrollTo({ top: Math.floor(at / c) * h, behavior: "instant" }); } }).observe(els.feed);
 // Load more when within 4 cards of the end, and at once if the end card shows.
+// If nothing came through at first (Tumblr busy, weak signal), keep trying quietly until photos arrive.
+setInterval(() => { if (feed && !feed.count && !loading && Date.now() >= tumblrPause) { for (const x of feed.sources) if (!x.isFound && !x.ext && !x.arena) x.retryAt = 0; more(8); } }, 4000);
 const tailWatch = new IntersectionObserver(es => { if (es.some(e => e.isIntersecting)) more(8); }, { root: els.feed, threshold: 0.3 });
 new MutationObserver(() => { const t = document.getElementById("tail"); if (t && !t.dataset.w) { t.dataset.w = 1; tailWatch.observe(t); } }).observe(els.feed, { childList: true });
 els.feed.addEventListener("scroll", () => { autoRuns = 0; const left = els.feed.scrollHeight - els.feed.scrollTop - els.feed.clientHeight; if (left < els.feed.clientHeight * 4) more(8); }, { passive: true });
@@ -829,7 +851,7 @@ document.getElementById("testAll").onclick = async () => {
   if (!feed) return;
   if (useArena) { arena.at = 0; const bs = await arenaBoards(); for (const b of bs) if (!feed.sources.some(x => x.arena === b.slug)) { const x = makeArena(b); feed.sources.push(x); mark(x.blog, "Are.na boards", "wait"); } }
   for (let round = 0; round < 3; round++) {
-    const todo = feed.sources.filter(x => !x.busy && !x.dead && !(stat.get(x.blog)?.state === "ok"));
+    const todo = feed.sources.filter(x => !x.busy && !x.dead && !(stat.get(x.blog)?.state === "ok")).sort((a, b) => (a.isFound ? 1 : 0) - (b.isFound ? 1 : 0));
     if (!todo.length) break;
     for (let i = 0; i < todo.length; i += 3) await Promise.all(todo.slice(i, i + 3).map(x => { x.retryAt = 0; return fill(x); }));
     if (round < 2) await new Promise(r => setTimeout(r, 6000));
