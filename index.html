@@ -75,7 +75,7 @@ body.full .slide{padding-top:calc(env(safe-area-inset-top) + 6px)}
   .card img.main{object-fit:cover}.card img.back{display:none}
 }
 .card.fit img.main{object-fit:contain}.card.fit img.back{display:block}
-.heartMark{position:absolute;top:12px;right:12px;z-index:1;width:30px;height:30px;border-radius:50%;background:rgba(0,0,0,.45);display:none;place-items:center}
+.heartMark{position:absolute;top:10px;left:12px;z-index:1;width:30px;height:30px;border-radius:50%;background:rgba(0,0,0,.45);display:none;place-items:center}
 .heartMark svg,.burst svg{width:18px;height:18px;fill:#ff5a7a}
 .card.liked .heartMark{display:grid}
 .burst{position:absolute;left:50%;top:50%;z-index:2;width:110px;height:110px;margin:-55px 0 0 -55px;display:grid;place-items:center;pointer-events:none;animation:pop .8s ease forwards}
@@ -171,8 +171,8 @@ body.full .slide{padding-top:calc(env(safe-area-inset-top) + 6px)}
 #menu .panel button{display:block;width:100%;min-height:52px;text-align:left;font-size:16px;border-top:1px solid #2c2c2c;padding:0 4px}
 #menu .panel button.danger{color:#ff8a8a}
 #menu .panel h2{font-size:17px;margin-bottom:10px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.card .fade{position:absolute;inset:auto 0 0;height:34%;background:linear-gradient(transparent,rgba(0,0,0,.8))}
-.card .meta{position:absolute;left:16px;right:16px;bottom:calc(var(--nav) + 6px);font-size:14px;color:var(--soft);display:flex;justify-content:space-between;gap:12px}
+.card .fade{position:absolute;inset:0 0 auto;height:20%;background:linear-gradient(rgba(0,0,0,.55),transparent);pointer-events:none}
+.card .meta{position:absolute;top:12px;right:14px;left:56px;font-size:13px;color:var(--soft);display:flex;justify-content:flex-end;gap:12px;text-shadow:0 1px 3px rgba(0,0,0,.7)}
 .card .meta b{color:var(--ink);font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .note pre{margin-top:14px;font:12px/1.5 ui-monospace,monospace;color:#9a9a9a;white-space:pre-wrap;text-align:left}
 .tail{height:100dvh;scroll-snap-align:start;display:grid;place-items:center;color:var(--soft);font-size:15px}
