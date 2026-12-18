@@ -1184,7 +1184,7 @@ document.getElementById("svAllShown").onclick = () => { if (!svSel) return; for 
 document.getElementById("svMove").onclick = () => { if (svSel?.size) pickCat([...svSel], () => { selStop(); drawSavedView(true); }); };
 let svEvery = [];
 async function drawSavedView(keep) {
-  while (svUrls.length) URL.revokeObjectURL(svUrls.pop());
+  while (svUrls.length) URL.revokeObjectURL(svUrls.pop()); svUrlOf.clear();
   const grid = document.getElementById("svGrid"); grid.innerHTML = ""; svShown = 0;
   if (!keep) selStop();
   try { svEvery = (await idb("readonly", st => st.getAll())).sort((a, b) => b.at - a.at); }
@@ -1197,10 +1197,15 @@ async function drawSavedView(keep) {
   document.getElementById("svHint").textContent = !svEvery.length ? "None yet. Tap Test a screenshot to see how one gets cut, or Import screenshots to add them." : !svAll.length ? "Nothing here yet. Tap Select, pick photos, then Move to…" : "Newest first. Tap to view, hold for options. Select picks many at once.";
   svPage();
 }
+const svUrlOf = new Map();
+function savedItem(r) {
+  let u = svUrlOf.get(r.k); if (!u) { u = URL.createObjectURL(r.blob); svUrlOf.set(r.k, u); svUrls.push(u); }
+  return { k: r.k, img: u, url: null, blog: r.cat || "Saved", src: "Saved", tags: [], kind: "Saved" };
+}
 function svPage() {
   const grid = document.getElementById("svGrid");
   for (const r of svAll.slice(svShown, svShown + 90)) {
-    const u = URL.createObjectURL(r.blob); svUrls.push(u);
+    const u = savedItem(r).img;
     const b = document.createElement("button"), im = document.createElement("img"); im.src = u; im.loading = "lazy"; im.alt = "Saved photo" + (r.cat ? ", " + r.cat : ""); b.append(im);
     if (r.cat && svCat === "all") { const t = document.createElement("span"); t.className = "cat"; t.textContent = r.cat; b.append(t); }
     if (svSel?.has(r.k)) b.classList.add("sel");
@@ -1215,7 +1220,7 @@ function svPage() {
       document.getElementById("menu").hidden = false; }, 550); };
     b.onpointerup = b.onpointercancel = b.onpointerleave = () => clearTimeout(lp);
     b.oncontextmenu = e => e.preventDefault();
-    b.onclick = () => { if (held) return; if (svSel) { svSel.has(r.k) ? (svSel.delete(r.k), b.classList.remove("sel")) : (svSel.add(r.k), b.classList.add("sel")); selUpdate(); return; } openViewer({ k: r.k, img: u, url: null, blog: r.cat || "Saved", src: "Saved", tags: [], kind: "Saved" }, null); };
+    b.onclick = () => { if (held) return; if (svSel) { svSel.has(r.k) ? (svSel.delete(r.k), b.classList.remove("sel")) : (svSel.add(r.k), b.classList.add("sel")); selUpdate(); return; } openViewer({ k: r.k, img: u, url: null, blog: r.cat || "Saved", src: "Saved", tags: [], kind: "Saved" }, null, svAll, svAll.indexOf(r), savedItem); };
     grid.append(b);
   }
   svShown += 90;
@@ -1741,7 +1746,7 @@ async function drawFavs() {
     if (h.saved) savedGet(h.k).then(r => { if (r?.blob) { const u = URL.createObjectURL(r.blob); favUrls.push(u); im.src = u; } else b.remove(); }).catch(() => b.remove());
     else im.src = h.img;
     im.onerror = () => b.remove();
-    b.append(im); b.onclick = () => { if (!held) openViewer({ ...h, img: im.src, kind: h.saved ? "Saved" : "" }, null); };
+    b.append(im); b.onclick = () => { if (!held) openViewer({ ...h, img: im.src, kind: h.saved ? "Saved" : "" }, null, shown, shown.indexOf(h), favItem); };
     box.append(b);
   }
 }
@@ -1793,7 +1798,7 @@ document.getElementById("bPlay").onclick = async () => {
     const set = u => { bm.src = bb.src = u; };
     if (h.saved) savedGet(h.k).then(r => { if (r?.blob) { const u = URL.createObjectURL(r.blob); bfUrls.push(u); set(u); } else sec.remove(); }).catch(() => sec.remove()); else set(h.big || bigOf(h.img));
     bm.onerror = () => { if (!h.saved && bm.src !== h.img) set(h.img); else sec.remove(); };
-    bm.onclick = () => openViewer({ ...h, img: bm.src, kind: h.saved ? "Saved" : "" }, null);
+    bm.onclick = () => openViewer({ ...h, img: bm.src, kind: h.saved ? "Saved" : "" }, null, list, list.indexOf(h), favItem);
     sec.append(bb, bm); box.append(sec);
   }
   box.scrollTop = 0; document.getElementById("boardFeed").hidden = false; history.pushState({ board: 1 }, "");
@@ -1801,22 +1806,44 @@ document.getElementById("bPlay").onclick = async () => {
 document.getElementById("bfClose").onclick = () => history.back();
 addEventListener("popstate", () => { if (viewer.hidden && !document.getElementById("boardFeed").hidden) document.getElementById("boardFeed").hidden = true; });
 
+async function favItem(h) {
+  if (!h.saved) return { ...h, kind: "" };
+  const r = await savedGet(h.k).catch(() => null); if (!r?.blob) return null;
+  const u = URL.createObjectURL(r.blob); favUrls.push(u); return { ...h, img: u, kind: "Saved" };
+}
 // ---- Full-size photo: pinch to zoom, drag to look around, double-tap to zoom in ----
 const V = { s: 1, x: 0, y: 0, pts: new Map(), g: null, it: null, slide: null, last: 0 };
 const vImg = document.getElementById("vImg"), viewer = document.getElementById("viewer");
 function vApply() { vImg.style.transform = "translate(" + V.x + "px," + V.y + "px) scale(" + V.s + ")"; }
 function vClamp() { const mx = (V.s - 1) * innerWidth / 2, my = (V.s - 1) * innerHeight / 2; V.x = Math.max(-mx, Math.min(mx, V.x)); V.y = Math.max(-my, Math.min(my, V.y)); }
 function vHeartBtn() { const on = heartSet.has(V.it?.k); document.getElementById("vHeart").classList.toggle("on", on); document.getElementById("vHeartTxt").textContent = on ? "Hearted" : "Heart"; }
-function openViewer(it, slide) {
+// Opening with a list (Saved, Favorites, a board) lets you swipe left and right through it.
+function openViewer(it, slide, list, idx, toItem) {
+  V.list = list || null; V.idx = idx || 0; V.toItem = toItem || null;
+  vShow(it, slide);
+  viewer.hidden = false;
+  history.pushState({ viewer: 1 }, "");
+}
+async function vGo(d) {
+  if (!V.list) return false;
+  const i = V.idx + d; if (i < 0 || i >= V.list.length) { toast(i < 0 ? "First photo" : "Last photo"); return false; }
+  V.idx = i; const it = await V.toItem(V.list[i]); if (!it) return vGo(d);
+  vImg.style.transition = "none"; vImg.style.opacity = "0"; vShow(it, null);
+  requestAnimationFrame(() => { vImg.style.transition = "opacity .18s"; vImg.style.opacity = ""; setTimeout(() => vImg.style.transition = "", 200); });
+  return true;
+}
+function vShow(it, slide) {
   V.it = it; V.slide = slide; V.s = 1; V.x = V.y = 0; vApply();
   const big = it.big || (it.kind === "Saved" ? it.img : bigOf(it.img));
   vImg.onerror = () => { if (vImg.src !== it.img) vImg.src = it.img; };
   vImg.src = big; vImg.alt = "Photo from " + it.blog; vImg.referrerPolicy = "no-referrer";
-  document.getElementById("vName").textContent = it.blog;
+  document.getElementById("vName").textContent = it.blog + (V.list ? "  ·  " + (V.idx + 1).toLocaleString() + " / " + V.list.length.toLocaleString() : "");
   document.getElementById("vOpen").style.visibility = it.url ? "visible" : "hidden";
-  vHeartBtn(); viewer.hidden = false;
-  history.pushState({ viewer: 1 }, "");
+  vHeartBtn();
+  // load the neighbours early so the next swipe is instant
+  if (V.list) for (const d of [1, -1]) { const e = V.list[V.idx + d]; if (e) Promise.resolve(V.toItem(e)).then(n => { if (n?.img) { const p = new Image(); p.referrerPolicy = "no-referrer"; p.src = n.big || (n.kind === "Saved" ? n.img : bigOf(n.img)); } }).catch(() => {}); }
 }
+addEventListener("keydown", e => { if (viewer.hidden) return; if (e.key === "ArrowRight") vGo(1); if (e.key === "ArrowLeft") vGo(-1); });
 function closeViewer() { viewer.hidden = true; vImg.removeAttribute("src"); }
 addEventListener("popstate", () => { if (!viewer.hidden) closeViewer(); });
 document.getElementById("vClose").onclick = () => history.back();
@@ -1845,7 +1872,11 @@ vImg.addEventListener("pointermove", e => {
   } else if (V.g.one) {
     const dx = e.clientX - V.g.p.x, dy = e.clientY - V.g.p.y;
     if (V.s > 1) { V.x = V.g.x + dx; V.y = V.g.y + dy; }
-    else { V.y = Math.max(0, dy); vImg.style.opacity = String(1 - Math.min(0.6, V.y / 500)); }   // pull down to close
+    else {
+      if (!V.axis && Math.hypot(dx, dy) > 12) V.axis = V.list && Math.abs(dx) > Math.abs(dy) ? "x" : "y";
+      if (V.axis === "x") { V.x = dx; vImg.style.opacity = String(1 - Math.min(0.5, Math.abs(dx) / 600)); }   // swipe to the next or previous photo
+      else if (V.axis === "y") { V.y = Math.max(0, dy); vImg.style.opacity = String(1 - Math.min(0.6, V.y / 500)); }   // pull down to close
+    }
   }
   if (V.s > 1) vClamp(); vApply();
 });
@@ -1853,9 +1884,13 @@ function vEnd(e) {
   if (!V.pts.has(e.pointerId)) return;
   V.pts.delete(e.pointerId);
   if (V.s <= 1.02 && !V.pts.size) {
-    const pulled = V.y > 120; V.s = 1; V.x = 0; V.y = 0; vImg.style.opacity = ""; vApply();
+    const pulled = V.axis === "y" && V.y > 120, swiped = V.axis === "x" && Math.abs(V.x) > 70 ? (V.x < 0 ? 1 : -1) : 0;
+    V.axis = null; V.s = 1; V.x = 0; V.y = 0; vImg.style.opacity = "";
+    vImg.style.transition = "transform .18s"; vApply(); setTimeout(() => vImg.style.transition = "", 200);
     if (pulled) { history.back(); return; }
+    if (swiped) { V.tap = null; vGo(swiped); vStart(); return; }
   }
+  if (!V.pts.size) V.axis = null;
   if (V.tap && !V.pts.size && Math.hypot(e.clientX - V.tap.x, e.clientY - V.tap.y) < 10) {
     const now = Date.now();
     if (now - V.last < 300) {   // double-tap: zoom in where tapped, or back out
