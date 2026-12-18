@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#81D8D0">
+<meta name="theme-color" content="#000000">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <title>Reedly · A picture-first feed of what you love</title>
@@ -28,8 +28,8 @@
 <meta name="apple-mobile-web-app-title" content="Reedly">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <style>
-:root{--bg:#111;--card:#262626;--ink:#fff;--soft:#c8c8c8;--tif:#81D8D0;--onTif:#0B3B38;--barBg:#81D8D0;--barInk:#0B3B38;--bar:56px;--nav:74px;--chips:0px}
-html.night{--barBg:#0E3B38;--barInk:#81D8D0}
+:root{--bg:#2C3640;--card:#38444F;--ink:#fff;--soft:#c8c8c8;--tif:#81D8D0;--onTif:#0B3B38;--barBg:#000000;--barInk:#FFFFFF;--navBg:#000000;--navInk:#81D8D0;--bar:56px;--nav:74px;--chips:0px}
+html.night{--barBg:#000000;--barInk:#FFFFFF}
 *{box-sizing:border-box;min-width:0;margin:0}
 html,body{height:100%;overscroll-behavior:none;background:var(--bg);color:var(--ink);font:16px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow:hidden;-webkit-tap-highlight-color:transparent}
 button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
@@ -45,7 +45,7 @@ body.full header{transform:translateY(calc(-100% - 6px));visibility:hidden;trans
 html.night .crest circle:first-child{fill:#081F1D}
 .icon{width:44px;height:44px;border-radius:50%;display:grid;place-items:center}
 .icon:focus-visible,.chip:focus-visible{outline:2px solid var(--barInk);outline-offset:2px}
-.icon[aria-pressed=true]{background:rgba(0,0,0,.12)}
+.icon[aria-pressed=true]{background:rgba(255,255,255,.12)}
 html.night .icon[aria-pressed=true]{background:rgba(255,255,255,.12)}
 .icon svg{width:22px;height:22px;stroke:currentColor;fill:none;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
 .chips{height:var(--chips);display:flex;gap:8px;overflow-x:auto;padding:6px 12px 10px;scrollbar-width:none;background:var(--bg)}
@@ -222,10 +222,10 @@ body.full .slide{padding-top:calc(env(safe-area-inset-top) + 10px)}
 #splash b{font:400 40px/1 Georgia,"Times New Roman",serif;color:#81D8D0;letter-spacing:.06em;animation:rise .9s .15s ease both}
 #splash i{font:400 17px/1.3 Georgia,"Times New Roman",serif;font-style:normal;color:#cfe9e6;letter-spacing:.02em;margin-top:-10px;padding:0 24px;text-align:center;animation:rise .9s .3s ease both}
 @keyframes rise{from{opacity:0;transform:translateY(10px) scale(.96)}to{opacity:1;transform:none}}
-#tabs{position:fixed;left:0;right:0;margin:0 auto;width:min(calc(100% - 28px), 400px);bottom:calc(env(safe-area-inset-bottom) + 10px);z-index:6;height:60px;display:flex;gap:6px;padding:6px;border-radius:30px;background:var(--barBg);color:var(--barInk);box-shadow:0 6px 24px rgba(0,0,0,.45);transition:background .4s}
+#tabs{position:fixed;left:0;right:0;margin:0 auto;width:min(calc(100% - 28px), 400px);bottom:calc(env(safe-area-inset-bottom) + 10px);z-index:6;height:60px;display:flex;gap:6px;padding:6px;border-radius:30px;background:var(--navBg);color:var(--navInk);box-shadow:0 6px 24px rgba(0,0,0,.45);transition:background .4s}
 .tab{flex:1;height:48px;border-radius:24px;display:grid;place-items:center;transition:background .2s}
 .tab svg{width:26px;height:26px;stroke:currentColor;fill:none;stroke-width:2.1;stroke-linecap:round;stroke-linejoin:round}
-.tab[aria-pressed=true]{background:rgba(11,59,56,.16)}
+.tab[aria-pressed=true]{background:rgba(129,216,208,.16)}
 html.night .tab[aria-pressed=true]{background:rgba(129,216,208,.16)}
 .tab[aria-pressed=true]:not(.me) svg{stroke-width:2.7}
 #home[aria-pressed=true] svg{fill:currentColor}
@@ -2007,7 +2007,7 @@ function sunMinutes(d) {
 function nightBar() {
   const d = new Date(), m = d.getHours() * 60 + d.getMinutes(), [rise, set] = sunMinutes(d), on = m < rise || m >= set;
   document.documentElement.classList.toggle("night", on);
-  document.querySelector('meta[name="theme-color"]').content = on ? "#0E3B38" : "#81D8D0";
+  document.querySelector('meta[name="theme-color"]').content = "#000000";
 }
 nightBar(); setInterval(nightBar, 60000);
 
