@@ -89,7 +89,12 @@ body.full .slide{padding-top:calc(env(safe-area-inset-top) + 10px)}
 .svbtns{display:flex;gap:8px;margin:0 6px 14px}
 .svbtns button{flex:1;height:44px;border-radius:22px;background:#2a2a2a;font-weight:700;font-size:14px}
 .svbtns button:first-child{background:var(--tif);color:var(--onTif)}
-#svZip{background:#2a2a2a!important;color:#fff!important}
+#svZip,#svOut{background:#2a2a2a!important;color:#fff!important}
+#svParts{background:#1b1b1b;border-radius:16px;padding:12px;margin:0 6px 16px}
+#svParts p{margin:0 0 10px!important}
+#svParts button{display:flex;width:100%;align-items:center;justify-content:space-between;height:48px;padding:0 16px;border-radius:24px;background:var(--tif);color:var(--onTif);font-weight:800;margin-bottom:8px}
+#svParts button.done{background:#2a2a2a;color:#9fe3c0}
+#svParts button:disabled{opacity:.7}
 #svCheck{background:#1b1b1b;border-radius:16px;padding:12px 6px 2px;margin-bottom:18px}
 #labView{position:fixed;inset:0;z-index:4;overflow-y:auto;background:var(--bg);padding:calc(env(safe-area-inset-top) + var(--bar) + 12px) max(10px,env(safe-area-inset-right)) calc(env(safe-area-inset-bottom) + var(--nav) + 16px) max(10px,env(safe-area-inset-left))}
 #labView h2{font-size:20px;margin:4px 6px 2px}
@@ -233,6 +238,8 @@ html.night .tab[aria-pressed=true]{background:rgba(129,216,208,.16)}
   <p>Photos cut from your screenshots. They stay on this phone. <span id="svStore"></span></p>
   <div class="svbtns"><button id="svTest">Test a screenshot</button><button id="svImport">Import screenshots</button></div>
   <div class="svbtns"><button id="svZip">Import a zip of screenshots</button></div>
+  <div class="svbtns"><button id="svOut">Save all to device</button></div>
+  <div id="svParts" hidden></div>
   <input type="file" id="zipFile" accept=".zip,application/zip,application/x-zip-compressed" hidden>
   <input type="file" id="svTestFile" accept="image/*" hidden>
   <div id="svCheck" hidden>
@@ -250,7 +257,7 @@ html.night .tab[aria-pressed=true]{background:rgba(129,216,208,.16)}
 <div id="viewer" hidden role="dialog" aria-label="Photo">
   <img id="vImg" alt="">
   <div class="vbar vtop"><button class="vbtn" id="vClose" aria-label="Close"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button><span id="vName"></span></div>
-  <div class="vbar vbot"><button class="vbtn" id="vHeart" aria-label="Favorite"><svg viewBox="0 0 24 24"><path d="M12 20.5 4.3 13a4.9 4.9 0 0 1 7-7l.7.7.7-.7a4.9 4.9 0 0 1 7 7z"/></svg><b id="vHeartTxt">Heart</b></button><button class="vbtn" id="vShare" aria-label="Share"><svg viewBox="0 0 24 24"><path d="M12 15V3M7 8l5-5 5 5M5 13v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6"/></svg></button><span></span><button class="vbtn" id="vOpen">Open post</button></div>
+  <div class="vbar vbot"><button class="vbtn" id="vHeart" aria-label="Favorite"><svg viewBox="0 0 24 24"><path d="M12 20.5 4.3 13a4.9 4.9 0 0 1 7-7l.7.7.7-.7a4.9 4.9 0 0 1 7 7z"/></svg><b id="vHeartTxt">Heart</b></button><button class="vbtn" id="vSave" aria-label="Save to device"><svg viewBox="0 0 24 24"><path d="M12 3v12M7 10l5 5 5-5M5 21h14"/></svg></button><button class="vbtn" id="vShare" aria-label="Share"><svg viewBox="0 0 24 24"><path d="M12 15V3M7 8l5-5 5 5M5 13v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6"/></svg></button><span></span><button class="vbtn" id="vOpen">Open post</button></div>
 </div>
 <div id="menu" hidden role="dialog" aria-modal="true"><div class="panel" id="menuPanel"></div></div>
 <div id="toast" role="status" aria-live="polite"></div>
@@ -1422,6 +1429,73 @@ async function sharePhoto(it) {
   if (file) { const a = document.createElement("a"); a.href = URL.createObjectURL(file); a.download = name; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000); toast("Saved to Downloads, share it from there"); }
   else toast("This photo can't be shared from here. Try Open the post.");
 }
+// ---- Save to device: one photo, or every saved photo in zip files ----
+function download(blob, name) { const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = name; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 60000); }
+async function photoBlob(it) {
+  if (it.kind === "Saved") { if (it.img?.startsWith("blob:") || it.img?.startsWith("data:")) try { return await (await fetch(it.img)).blob(); } catch {} const r = await savedGet(it.k).catch(() => null); if (r?.blob) return r.blob; }
+  for (const u of [it.big || bigOf(it.img), it.img].filter(Boolean)) { try { const r = await fetch(u, { referrerPolicy: "no-referrer" }); if (r.ok) { const b = await r.blob(); if (b.type.startsWith("image/")) return b; } } catch {} }
+  return null;
+}
+async function savePhoto(it) {
+  toast("Saving…");
+  const b = await photoBlob(it);
+  if (!b) { toast("This photo can't be saved from here. Try Share or Open the post."); return; }
+  download(b, "reedly-" + String(it.k || Date.now()).replace(/[^a-z0-9]/gi, "").slice(0, 16) + (b.type.includes("png") ? ".png" : ".jpg"));
+  toast("Saved to your Downloads");
+}
+document.getElementById("vSave").onclick = () => V.it && savePhoto(V.it);
+// Zip files with no compression (photos are already compressed), built one photo at a time.
+const CRC_T = (() => { const t = new Uint32Array(256); for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
+const crc32 = u => { let c = 0xffffffff; for (let i = 0; i < u.length; i++) c = CRC_T[(c ^ u[i]) & 255] ^ (c >>> 8); return (c ^ 0xffffffff) >>> 0; };
+async function makeZip(entries, step) {
+  const parts = [], cd = [], enc = new TextEncoder(), d = new Date();
+  const dosT = (d.getHours() << 11) | (d.getMinutes() << 5) | (d.getSeconds() >> 1), dosD = ((d.getFullYear() - 1980) << 9) | ((d.getMonth() + 1) << 5) | d.getDate();
+  let off = 0;
+  for (let i = 0; i < entries.length; i++) {
+    const { name, blob } = entries[i], crc = crc32(new Uint8Array(await blob.arrayBuffer())), nm = enc.encode(name), size = blob.size;
+    const h = new DataView(new ArrayBuffer(30));
+    h.setUint32(0, 0x04034b50, true); h.setUint16(4, 20, true); h.setUint16(10, dosT, true); h.setUint16(12, dosD, true);
+    h.setUint32(14, crc, true); h.setUint32(18, size, true); h.setUint32(22, size, true); h.setUint16(26, nm.length, true);
+    parts.push(h.buffer, nm, blob);
+    const c = new DataView(new ArrayBuffer(46));
+    c.setUint32(0, 0x02014b50, true); c.setUint16(4, 20, true); c.setUint16(6, 20, true); c.setUint16(12, dosT, true); c.setUint16(14, dosD, true);
+    c.setUint32(16, crc, true); c.setUint32(20, size, true); c.setUint32(24, size, true); c.setUint16(28, nm.length, true); c.setUint32(42, off, true);
+    cd.push(c.buffer, nm);
+    off += 30 + nm.length + size;
+    step?.(i + 1);
+  }
+  const cdSize = cd.reduce((a, x) => a + x.byteLength, 0), e = new DataView(new ArrayBuffer(22));
+  e.setUint32(0, 0x06054b50, true); e.setUint16(8, entries.length, true); e.setUint16(10, entries.length, true); e.setUint32(12, cdSize, true); e.setUint32(16, off, true);
+  return new Blob([...parts, ...cd, e.buffer], { type: "application/zip" });
+}
+const PART = 300;
+document.getElementById("svOut").onclick = async () => {
+  const box = document.getElementById("svParts");
+  if (!box.hidden) { box.hidden = true; return; }
+  let all = []; try { all = (await idb("readonly", st => st.getAll())).sort((a, b) => a.at - b.at); } catch {}
+  box.innerHTML = ""; box.hidden = false;
+  if (!all.length) { box.textContent = "No saved photos yet."; return; }
+  const enh = all.filter(r => r.hd === 2).length, mb = x => x > 1e9 ? (x / 1e9).toFixed(1) + " GB" : Math.round(x / 1e6) + " MB";
+  const intro = document.createElement("p");
+  intro.textContent = all.length.toLocaleString() + " photos (" + enh.toLocaleString() + " AI-enhanced), about " + mb(all.reduce((a, r) => a + r.blob.size, 0)) + ". They come in zip files of " + PART + ", saved to your Downloads. Tap each part in turn.";
+  box.append(intro);
+  for (let i = 0; i < all.length; i += PART) {
+    const chunk = all.slice(i, i + PART), n = i / PART + 1, b = document.createElement("button");
+    const label = () => "Part " + n + " · photos " + (i + 1).toLocaleString() + "–" + (i + chunk.length).toLocaleString();
+    b.innerHTML = "<span></span><span></span>"; b.firstChild.textContent = label(); b.lastChild.textContent = mb(chunk.reduce((a, r) => a + r.blob.size, 0));
+    b.onclick = async () => {
+      b.disabled = true;
+      try {
+        const zip = await makeZip(chunk.map((r, j) => ({ name: "Reedly " + String(i + j + 1).padStart(5, "0") + (r.hd === 2 ? " HD" : "") + ".jpg", blob: r.blob })), k => { if (k % 10 === 0) b.lastChild.textContent = "packing " + k + "/" + chunk.length; });
+        download(zip, "Reedly photos part " + n + ".zip");
+        b.className = "done"; b.lastChild.textContent = "Saved ✓";
+      } catch (e) { b.lastChild.textContent = "Failed: " + e.message; }
+      b.disabled = false;
+    };
+    box.append(b);
+  }
+};
+
 // ---- Hold menu: heart, open the post, hide the blog ----
 function closeMenu() { document.getElementById("menu").hidden = true; }
 function openMenu(it, slide) {
@@ -1429,6 +1503,7 @@ function openMenu(it, slide) {
   const h = document.createElement("h2"); h.textContent = it.blog; p.append(h);
   const add = (label, fn, cls) => { const b = document.createElement("button"); b.textContent = label; if (cls) b.className = cls; b.onclick = () => { closeMenu(); fn(); }; p.append(b); };
   add(heartSet.has(it.k) ? "Remove from Favorites" : "♥  Heart it, and show more like it", () => { if (!heartSet.has(it.k)) burst(slide.querySelector(".card")); toggleHeart(it, slide); });
+  add("Save to device", () => savePhoto(it));
   add("Share", () => sharePhoto(it));
   if (it.url) add("Open the post", () => window.open(it.url, "_blank", "noopener"));
   if (it.kind === "Saved") add("Delete this saved photo", () => deleteSaved(it, slide), "danger");
