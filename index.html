@@ -531,18 +531,31 @@ function tileBoxes(img) {
 // Makes a small crop look crisper: doubles it with smooth scaling, then sharpens edges (an unsharp mask).
 // It can't invent detail that the screenshot never had, but it takes away most of the blur.
 function enhance(cv) {
-  const s = Math.min(2, 1400 / Math.max(cv.width, cv.height)); if (s <= 1) return cv;
-  const W = Math.round(cv.width * s), H = Math.round(cv.height * s), o = document.createElement("canvas"); o.width = W; o.height = H;
-  const g = o.getContext("2d", { willReadFrequently: true }); g.imageSmoothingEnabled = true; g.imageSmoothingQuality = "high"; g.drawImage(cv, 0, 0, W, H);
-  const id = g.getImageData(0, 0, W, H), d = id.data, src = new Uint8ClampedArray(d), amt = 0.55, row = W * 4;
-  for (let y = 1; y < H - 1; y++) for (let x = 1; x < W - 1; x++) {
-    const i = y * row + x * 4;
-    for (let c = 0; c < 3; c++) {
-      const blur = (src[i + c] * 4 + src[i - 4 + c] * 2 + src[i + 4 + c] * 2 + src[i - row + c] * 2 + src[i + row + c] * 2 + src[i - row - 4 + c] + src[i - row + 4 + c] + src[i + row - 4 + c] + src[i + row + 4 + c]) / 16;
-      d[i + c] = src[i + c] + (src[i + c] - blur) * amt;
-    }
+  // 3x bigger with Lanczos resampling (what photo editors use for a clean enlargement), then a light sharpen.
+  // No AI: nothing is invented, it just avoids the blur of a quick stretch. Long side capped at 1,600 px.
+  const s = Math.min(3, 1600 / Math.max(cv.width, cv.height)); if (s <= 1.05) return cv;
+  const w = cv.width, h = cv.height, W = Math.round(w * s), H = Math.round(h * s);
+  const src = cv.getContext("2d", { willReadFrequently: true }).getImageData(0, 0, w, h).data;
+  const a = 3, sinc = x => x === 0 ? 1 : Math.sin(Math.PI * x) / (Math.PI * x), L = x => (x > -a && x < a ? sinc(x) * sinc(x / a) : 0);
+  const taps = (n, N) => { const out = []; for (let o = 0; o < N; o++) { const c = (o + 0.5) / s - 0.5, f = Math.floor(c); const idx = [], wt = []; let sum = 0;
+    for (let k = f - a + 1; k <= f + a; k++) { const v = L(c - k); idx.push(Math.min(n - 1, Math.max(0, k))); wt.push(v); sum += v; }
+    out.push([idx, wt.map(v => v / sum)]); } return out; };
+  const tx = taps(w, W), ty = taps(h, H), mid = new Float32Array(W * h * 3);
+  for (let y = 0; y < h; y++) for (let x = 0; x < W; x++) {   // across
+    const [idx, wt] = tx[x]; let r = 0, g = 0, b = 0;
+    for (let t = 0; t < idx.length; t++) { const p = (y * w + idx[t]) * 4; r += src[p] * wt[t]; g += src[p + 1] * wt[t]; b += src[p + 2] * wt[t]; }
+    const q = (y * W + x) * 3; mid[q] = r; mid[q + 1] = g; mid[q + 2] = b;
   }
-  g.putImageData(id, 0, 0); return o;
+  const o = document.createElement("canvas"); o.width = W; o.height = H; const og = o.getContext("2d", { willReadFrequently: true }), id = og.createImageData(W, H), d = id.data;
+  for (let y = 0; y < H; y++) { const [idx, wt] = ty[y]; for (let x = 0; x < W; x++) {   // down
+    let r = 0, g = 0, b = 0; for (let t = 0; t < idx.length; t++) { const q = (idx[t] * W + x) * 3; r += mid[q] * wt[t]; g += mid[q + 1] * wt[t]; b += mid[q + 2] * wt[t]; }
+    const p = (y * W + x) * 4; d[p] = r; d[p + 1] = g; d[p + 2] = b; d[p + 3] = 255; } }
+  // light sharpen (unsharp mask over a 5x5 area), skipping flat areas so noise isn't boosted
+  const c = new Uint8ClampedArray(d), row = W * 4, amt = 0.45;
+  for (let y = 2; y < H - 2; y++) for (let x = 2; x < W - 2; x++) { const p = y * row + x * 4;
+    for (let k = 0; k < 3; k++) { let sum = 0; for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) sum += c[p + dy * row + dx * 4 + k]; const diff = c[p + k] - sum / 25;
+      if (Math.abs(diff) > 3) d[p + k] = c[p + k] + diff * amt; } }
+  og.putImageData(id, 0, 0); return o;
 }
 // A photo's fingerprint: 16x16 grey, each pixel above or below the average. The same photo in two screenshots matches.
 function fingerprint(cv) {
