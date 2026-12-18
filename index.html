@@ -80,6 +80,22 @@ body.full .slide{padding-top:calc(env(safe-area-inset-top) + 10px)}
 .burst{position:absolute;left:50%;top:50%;z-index:2;width:110px;height:110px;margin:-55px 0 0 -55px;display:grid;place-items:center;pointer-events:none;animation:pop .8s ease forwards}
 .burst svg{width:110px;height:110px;filter:drop-shadow(0 4px 18px rgba(0,0,0,.5))}
 @keyframes pop{0%{transform:scale(.3);opacity:0}25%{transform:scale(1.1);opacity:1}60%{transform:scale(1);opacity:1}100%{transform:scale(1.15);opacity:0}}
+#updBar{position:fixed;left:14px;right:14px;top:calc(env(safe-area-inset-top) + var(--bar) + 8px);z-index:8;display:flex;align-items:center;gap:10px;padding:10px 10px 10px 16px;border-radius:22px;background:#f4f4f4;color:#111;font-size:14px;font-weight:600;box-shadow:0 6px 20px rgba(0,0,0,.4)}
+#updBar[hidden]{display:none}
+#updBar span{flex:1}
+#updBar button{height:36px;padding:0 16px;border-radius:18px;background:#0B3B38;color:#81D8D0;font-weight:800}
+.bchips{display:flex;gap:8px;overflow-x:auto;margin:0 6px 12px;padding-bottom:4px;scrollbar-width:none}
+.bchips button{flex:none;height:38px;padding:0 16px;border-radius:19px;border:1.5px solid #3a3a3a;font-size:14px;font-weight:700;color:#ddd}
+.bchips button[aria-pressed=true]{background:var(--tif);border-color:var(--tif);color:var(--onTif)}
+.bacts{display:flex;gap:8px;margin:0 6px 12px}.bacts[hidden]{display:none}
+.bacts button{flex:1;height:42px;border-radius:21px;background:#2a2a2a;font-weight:700;font-size:14px}
+.bacts button:first-child{background:var(--tif);color:var(--onTif)}
+#boardFeed{position:fixed;inset:0;z-index:15;background:#000}#boardFeed[hidden]{display:none}
+#bfList{height:100%;overflow-y:auto;scroll-snap-type:y mandatory;overscroll-behavior:contain}
+#bfList section{height:100dvh;scroll-snap-align:start;scroll-snap-stop:always;display:flex;align-items:center;justify-content:center;position:relative;overflow:hidden}
+#bfList img.bb{position:absolute;inset:-30px;width:calc(100% + 60px);height:calc(100% + 60px);object-fit:cover;filter:blur(28px) brightness(.5)}
+#bfList img.bm{position:relative;max-width:100%;max-height:100%;object-fit:contain}
+.bclose{position:absolute;top:calc(env(safe-area-inset-top) + 10px);left:12px;z-index:2}
 #toast{position:fixed;left:50%;bottom:calc(env(safe-area-inset-bottom) + var(--nav) + 16px);z-index:30;transform:translate(-50%,20px);max-width:calc(100% - 32px);padding:10px 16px;border-radius:20px;background:#f4f4f4;color:#111;font-size:14px;font-weight:600;opacity:0;pointer-events:none;transition:opacity .2s,transform .2s;text-align:center}
 #toast.on{opacity:1;transform:translate(-50%,0)}
 #favView{position:fixed;inset:0;z-index:4;overflow-y:auto;background:var(--bg);padding:calc(env(safe-area-inset-top) + var(--bar) + 12px) max(10px,env(safe-area-inset-right)) calc(env(safe-area-inset-bottom) + var(--nav) + 16px) max(10px,env(safe-area-inset-left))}
@@ -96,9 +112,8 @@ body.full .slide{padding-top:calc(env(safe-area-inset-top) + 10px)}
 #svParts button.done{background:#2a2a2a;color:#9fe3c0}
 #svParts button:disabled{opacity:.7}
 #svCheck{background:#1b1b1b;border-radius:16px;padding:12px 6px 2px;margin-bottom:18px}
-#labView{position:fixed;inset:0;z-index:4;overflow-y:auto;background:var(--bg);padding:calc(env(safe-area-inset-top) + var(--bar) + 12px) max(10px,env(safe-area-inset-right)) calc(env(safe-area-inset-bottom) + var(--nav) + 16px) max(10px,env(safe-area-inset-left))}
-#labView h2{font-size:20px;margin:4px 6px 2px}
-#labView p{color:var(--soft);font-size:14px;margin:0 6px 12px}
+.svh{font-size:16px;margin:22px 6px 4px;color:#fff}
+#labBox{background:#161616;border-radius:16px;padding:2px 0 6px;margin:0 0 6px}
 .cmp{position:relative;margin:0 6px 6px;border-radius:12px;overflow:hidden;background:#000;touch-action:pan-y;user-select:none}
 .cmp img{display:block;width:100%;height:auto;pointer-events:none}
 .cmp .bef{position:absolute;inset:0;overflow:hidden}
@@ -110,7 +125,7 @@ body.full .slide{padding-top:calc(env(safe-area-inset-top) + 10px)}
 .labrow span{flex:1}
 #labAll:disabled{opacity:.6}
 .labrow button{height:40px;padding:0 16px;border-radius:20px;background:var(--tif);color:var(--onTif);font-weight:800}
-#labView[hidden],#svSharpRow[hidden],#svCheck[hidden],#savedView[hidden]{display:none}
+#svSharpRow[hidden],#svCheck[hidden],#savedView[hidden]{display:none}
 #svCanvas{width:100%;height:auto;display:block;border-radius:10px;margin-bottom:10px}
 .svlegend{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:12px;color:var(--soft);margin:0 6px 10px}
 .svlegend span::before{content:"";display:inline-block;width:11px;height:11px;border-radius:3px;margin-right:5px;vertical-align:-1px;border:2px solid}
@@ -223,16 +238,7 @@ html.night .tab[aria-pressed=true]{background:rgba(129,216,208,.16)}
   <div class="tools"><button id="testAll">Load every source now</button></div>
   <div id="groups"></div>
 </section>
-<section id="labView" hidden aria-label="AI enhance lab">
-  <h2>AI enhance lab</h2>
-  <p>Try AI upscaling on a few photos. Drag the line to compare before and after. Nothing changes unless you tap Keep.</p>
-  <div class="svbtns"><button id="labAll">Enhance all saved photos</button></div>
-  <p id="labAllStatus"></p>
-  <div class="svbtns"><button id="labRand">Try 3 saved photos</button><button id="labPick">Try a photo</button></div>
-  <input type="file" id="labFile" accept="image/*" hidden>
-  <p id="labStatus"></p>
-  <div id="labOut"></div>
-</section>
+
 <section id="savedView" hidden aria-label="Saved photos">
   <h2 id="svTitle">Saved photos</h2>
   <p>Photos cut from your screenshots. They stay on this phone. <span id="svStore"></span></p>
@@ -249,22 +255,34 @@ html.night .tab[aria-pressed=true]{background:rgba(129,216,208,.16)}
     <div class="favs" id="svCrops"></div>
     <div class="svbtns"><button id="svSave">Save these</button><button id="svDone">Done</button></div>
   </div>
+  <div id="labBox">
+  <h3 class="svh">AI enhance</h3>
+  <p>Upscales saved photos 4× with AI. Try a few first: drag the line to compare. Nothing changes unless you tap Keep or Enhance all.</p>
+  <div class="svbtns"><button id="labAll">Enhance all saved photos</button></div>
+  <p id="labAllStatus"></p>
+  <div class="svbtns"><button id="labRand">Try 3 saved photos</button><button id="labPick">Try a photo</button></div>
+  <input type="file" id="labFile" accept="image/*" hidden>
+  <p id="labStatus"></p>
+  <div id="labOut"></div>
+</div>
+  <h3 class="svh">Your saved photos</h3>
   <p id="svHint"></p>
   <div class="favs" id="svGrid"></div>
   <div id="svMore"></div>
 </section>
-<section id="favView" hidden aria-label="Favorites"><h2 id="favTitle">Favorites</h2><p id="favNote"></p><div class="favs" id="favs"></div></section>
+<section id="favView" hidden aria-label="Favorites"><h2 id="favTitle">Favorites</h2><p id="favNote"></p><div class="bchips" id="favBoards"></div><div class="bacts" id="favActs" hidden><button id="bPlay">Play this board</button><button id="bDel">Delete board</button></div><div class="favs" id="favs"></div></section>
+<section id="boardFeed" hidden aria-label="Board"><button class="vbtn bclose" id="bfClose" aria-label="Close"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button><div id="bfList"></div></section>
 <div id="viewer" hidden role="dialog" aria-label="Photo">
   <img id="vImg" alt="">
   <div class="vbar vtop"><button class="vbtn" id="vClose" aria-label="Close"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button><span id="vName"></span></div>
   <div class="vbar vbot"><button class="vbtn" id="vHeart" aria-label="Favorite"><svg viewBox="0 0 24 24"><path d="M12 20.5 4.3 13a4.9 4.9 0 0 1 7-7l.7.7.7-.7a4.9 4.9 0 0 1 7 7z"/></svg><b id="vHeartTxt">Heart</b></button><button class="vbtn" id="vSave" aria-label="Save to device"><svg viewBox="0 0 24 24"><path d="M12 3v12M7 10l5 5 5-5M5 21h14"/></svg></button><button class="vbtn" id="vShare" aria-label="Share"><svg viewBox="0 0 24 24"><path d="M12 15V3M7 8l5-5 5 5M5 13v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6"/></svg></button><span></span><button class="vbtn" id="vOpen">Open post</button></div>
 </div>
 <div id="menu" hidden role="dialog" aria-modal="true"><div class="panel" id="menuPanel"></div></div>
+<div id="updBar" hidden role="status"><span id="updTxt">New version of Reedly ready</span><button id="updGo">Refresh</button></div>
 <div id="toast" role="status" aria-live="polite"></div>
 <nav id="tabs" aria-label="Reedly">
   <button class="tab" id="home" aria-label="Home" aria-pressed="true"><svg viewBox="0 0 24 24"><path d="M4 10.5 12 4l8 6.5V20a1 1 0 0 1-1 1h-4.5v-6h-5v6H5a1 1 0 0 1-1-1z"/></svg></button>
   <button class="tab" id="savedBtn" aria-label="Saved photos" aria-pressed="false"><svg viewBox="0 0 24 24"><rect x="3.5" y="4.5" width="17" height="15" rx="3"/><circle cx="9" cy="10" r="1.8"/><path d="m4 17 5-4.5 4 3.5 3-2.5 4 3.5"/></svg></button>
-  <button class="tab" id="labBtn" aria-label="AI enhance lab" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M12 3l1.8 4.7L18.5 9.5l-4.7 1.8L12 16l-1.8-4.7L5.5 9.5l4.7-1.8zM19 15l.9 2.1 2.1.9-2.1.9L19 21l-.9-2.1-2.1-.9 2.1-.9z"/></svg></button>
   <button class="tab" id="statusBtn" aria-label="Status" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M3 12h4l3-8 4 16 3-8h4"/></svg></button>
   <button class="tab me" id="manage" aria-label="Blogs" aria-pressed="false"><svg class="crest" viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="32" r="32" fill="#0B3B38"/><circle cx="32" cy="32" r="26" fill="none" stroke="#E6C88A" stroke-width="1.6"/><circle cx="32" cy="32" r="23" fill="none" stroke="#81D8D0" stroke-width="0.9"/><text x="32" y="32" dy="0.35em" text-anchor="middle" font-family="Georgia,'Times New Roman',FreeSerif,serif" font-size="34" fill="#81D8D0">R</text></svg></button>
 </nav>
@@ -783,6 +801,7 @@ function addCard(it, before) {
   meta.append(b); a.append(back, img, fade, meta, hm);
   slide.append(a); els.feed.insertBefore(slide, before && before.parentNode === els.feed ? before : tail); io.observe(slide); seenIO.observe(slide);
   wireCard(a, it, slide);
+  if (it.kind !== "Saved") dupCheck(it, slide);
 }
 // Keep the same photo on screen when the Fold opens or closes, or the phone turns.
 let at = 0, h0 = 0, c0 = 1;
@@ -834,8 +853,7 @@ let view = "feed";
 function showView(v) {
   view = v; els.status.hidden = v !== "status"; els.favView.hidden = v !== "favs"; document.getElementById("savedView").hidden = v !== "saved";
   document.getElementById("savedBtn").setAttribute("aria-pressed", v === "saved");
-  document.getElementById("labView").hidden = v !== "lab"; document.getElementById("labBtn").setAttribute("aria-pressed", v === "lab");
-  if (v === "lab") labAllStatus();
+  if (v === "saved") labAllStatus();
   if (v === "saved") drawSavedView();
   document.getElementById("statusBtn").setAttribute("aria-pressed", v === "status");
   document.getElementById("favBtn").setAttribute("aria-pressed", v === "favs");
@@ -1039,7 +1057,7 @@ function startExt(my) {
 }
 
 // ---- Backup: blogs, hearts, Favorites, taste and seen photos in one small file, to open on another phone ----
-const BK_KEYS = ["reedly.blogs", "reedly.found2", "reedly.blocked", "reedly.interests", "reedly.arenaQ", "reedly.allowArt", "reedly.arenaHidden", "reedly.hearts", "reedly.love", "reedly.likedTags", "reedly.seen"];
+const BK_KEYS = ["reedly.boards", "reedly.blogs", "reedly.found2", "reedly.blocked", "reedly.interests", "reedly.arenaQ", "reedly.allowArt", "reedly.arenaHidden", "reedly.hearts", "reedly.love", "reedly.likedTags", "reedly.seen"];
 async function gz(text, back) {
   const st = new Blob([text]).stream().pipeThrough(back ? new DecompressionStream("gzip") : new CompressionStream("gzip"));
   return back ? await new Response(st).text() : new Uint8Array(await new Response(st).arrayBuffer());
@@ -1069,7 +1087,8 @@ async function restoreBackup(f) {
   for (const k of ["reedly.interests", "reedly.arenaQ", "reedly.arenaHidden", "reedly.seen"]) if (data[k] || g(k)) store.set(k, uni(g(k), data[k]));
   if (data["reedly.allowArt"]) store.set("reedly.allowArt", true);
   store.set("reedly.love", max(g("reedly.love"), data["reedly.love"])); store.set("reedly.likedTags", max(g("reedly.likedTags"), data["reedly.likedTags"]));
-  const hs = new Map(); for (const h of [...(g("reedly.hearts") || []), ...(data["reedly.hearts"] || [])]) if (!hs.has(h.k)) hs.set(h.k, h);
+  const hs = new Map(); for (const h of [...(g("reedly.hearts") || []), ...(data["reedly.hearts"] || [])]) { const o = hs.get(h.k); if (!o) hs.set(h.k, { ...h }); else if (h.boards) o.boards = uni(o.boards, h.boards); }
+  store.set("reedly.boards", uni(g("reedly.boards"), data["reedly.boards"]));
   store.set("reedly.hearts", [...hs.values()].sort((a, b) => b.at - a.at).slice(0, 3000));
   store.set("reedly.arena3", { at: 0, boards: [] });
   for (const [flag] of ADDED) store.set(flag, true);
@@ -1323,7 +1342,6 @@ document.getElementById("labAll").onclick = async () => {
   document.removeEventListener("visibilitychange", onVis); try { await lock?.release(); } catch {}
   allRun = labBusy = false; labAllStatus();
 };
-document.getElementById("labBtn").onclick = () => showView(view === "lab" ? "feed" : "lab");
 document.getElementById("labRand").onclick = async () => {
   let all = []; try { all = await idb("readonly", st => st.getAll()); } catch {}
   all = all.filter(r => r.hd !== 2);
@@ -1332,6 +1350,55 @@ document.getElementById("labRand").onclick = async () => {
 };
 document.getElementById("labPick").onclick = () => document.getElementById("labFile").click();
 document.getElementById("labFile").onchange = e => { const f = e.target.files[0]; e.target.value = ""; if (f) labTry([{ k: null, blob: f, hd: false }]); };
+
+// ---- The same photo reposted by different blogs: a tiny picture fingerprint catches it before you see it twice ----
+let fps = store.get("reedly.fps", []), fpArr = fps.map(h => [parseInt(h.slice(0, 8), 16) >>> 0, parseInt(h.slice(8), 16) >>> 0]), fpT = 0;
+const pop = x => { x -= (x >>> 1) & 0x55555555; x = (x & 0x33333333) + ((x >>> 2) & 0x33333333); return (((x + (x >>> 4)) & 0x0f0f0f0f) * 0x01010101) >>> 24; };
+function thumbOf(it) {
+  const u = it.img || "";
+  if (/media\.tumblr\.com/.test(u)) return /\/s\d+x\d+(_c\d)?\//.test(u) ? u.replace(/\/s\d+x\d+(_c\d)?\//, "/s100x200/") : u.replace(/_\d+\.(jpe?g|png)$/i, "_100.$1");
+  if (/cdn\.bsky\.app\/img\/feed_fullsize/.test(u)) return u.replace("feed_fullsize", "feed_thumbnail");
+  if (/upload\.wikimedia\.org/.test(u)) return u.replace(/\/\d+px-/, "/120px-");
+  if (it.kind === "Are.na") return u;
+  return null;
+}
+async function dhash(url) {
+  const im = new Image(); im.crossOrigin = "anonymous"; im.referrerPolicy = "no-referrer"; im.src = url; await im.decode();
+  const c = document.createElement("canvas"); c.width = 9; c.height = 8; const g = c.getContext("2d", { willReadFrequently: true }); g.drawImage(im, 0, 0, 9, 8);
+  const d = g.getImageData(0, 0, 9, 8).data; let hi = 0, lo = 0;
+  for (let y = 0; y < 8; y++) for (let x = 0; x < 8; x++) {
+    const i = (y * 9 + x) * 4, j = i + 4, bit = d[i] * 3 + d[i + 1] * 6 + d[i + 2] > d[j] * 3 + d[j + 1] * 6 + d[j + 2] ? 1 : 0, n = y * 8 + x;
+    if (n < 32) hi = ((hi << 1) | bit) >>> 0; else lo = ((lo << 1) | bit) >>> 0;
+  }
+  return [hi, lo];
+}
+async function dupCheck(it, slide) {
+  const t = thumbOf(it); if (!t) return;
+  let h; try { h = await dhash(t); } catch { return; }     // the site doesn't allow it: skip quietly
+  const ones = pop(h[0]) + pop(h[1]); if (ones < 8 || ones > 56) return;   // plain pictures look alike: don't judge those
+  if (fpArr.some(([a, b]) => pop((a ^ h[0]) >>> 0) + pop((b ^ h[1]) >>> 0) <= 5)) {
+    const r = slide.getBoundingClientRect();
+    if (slide.isConnected && !(r.top < innerHeight && r.bottom > 0)) { markSeen(it.k); slide.remove(); note("skipped a repost from " + it.blog); }
+    return;
+  }
+  fpArr.push(h); fps.push(h[0].toString(16).padStart(8, "0") + h[1].toString(16).padStart(8, "0"));
+  if (fps.length > 20000) { fps.splice(0, fps.length - 20000); fpArr.splice(0, fpArr.length - 20000); }
+  clearTimeout(fpT); fpT = setTimeout(() => store.set("reedly.fps", fps), 3000);
+}
+
+// ---- Updates: notice when a newer Reedly is on the site, and work offline ----
+let myTag = null;
+async function checkUpdate() {
+  try {
+    const r = await fetch(location.pathname, { method: "HEAD", cache: "no-store" }), tag = r.headers.get("etag") || r.headers.get("last-modified");
+    if (!tag) return; if (myTag === null) { myTag = tag; return; }
+    if (tag !== myTag) { document.getElementById("updTxt").textContent = "New version of Reedly ready" + (allRun ? ". AI enhance will pause; tap Continue after." : ""); document.getElementById("updBar").hidden = false; }
+  } catch {}
+}
+document.getElementById("updGo").onclick = () => location.reload();
+checkUpdate(); setInterval(checkUpdate, 5 * 60000);
+document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") checkUpdate(); });
+if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
 
 // ---- Taps on a photo: tap opens it full size, double-tap hearts it, hold opens a menu ----
 const HEART_SVG = '<svg viewBox="0 0 24 24"><path d="M12 20.5 4.3 13a4.9 4.9 0 0 1 7-7l.7.7.7-.7a4.9 4.9 0 0 1 7 7z"/></svg>';
@@ -1503,6 +1570,7 @@ function openMenu(it, slide) {
   const h = document.createElement("h2"); h.textContent = it.blog; p.append(h);
   const add = (label, fn, cls) => { const b = document.createElement("button"); b.textContent = label; if (cls) b.className = cls; b.onclick = () => { closeMenu(); fn(); }; p.append(b); };
   add(heartSet.has(it.k) ? "Remove from Favorites" : "♥  Heart it, and show more like it", () => { if (!heartSet.has(it.k)) burst(slide.querySelector(".card")); toggleHeart(it, slide); });
+  add("Add to board…", () => setTimeout(() => openBoardPicker(it, slide), 0));
   add("Save to device", () => savePhoto(it));
   add("Share", () => sharePhoto(it));
   if (it.url) add("Open the post", () => window.open(it.url, "_blank", "noopener"));
@@ -1535,17 +1603,79 @@ async function drawFavs() {
   const box = document.getElementById("favs"); box.innerHTML = "";
   while (favUrls.length) URL.revokeObjectURL(favUrls.pop());
   document.getElementById("favTitle").textContent = "Favorites" + (hearts.length ? " (" + hearts.length + ")" : "");
-  document.getElementById("favNote").textContent = hearts.length ? "Reedly shows more like these." : "Double-tap a photo to heart it. It lands here, and Reedly shows more like it.";
-  for (const h of hearts) {
+  document.getElementById("favNote").textContent = hearts.length ? "Hold a photo to add it to a board." : "Double-tap a photo to heart it. It lands here, and Reedly shows more like it.";
+  drawBoardChips();
+  const shown = favBoard ? hearts.filter(h => (h.boards || []).includes(favBoard)) : hearts;
+  if (favBoard && !shown.length) document.getElementById("favNote").textContent = "Nothing on this board yet. Hold any photo, here or in your feed, and tap Add to board.";
+  for (const h of shown) {
     const b = document.createElement("button"), im = document.createElement("img");
+    let lp = 0, held = false;
+    b.onpointerdown = () => { held = false; lp = setTimeout(() => { held = true; navigator.vibrate?.(12); openBoardPicker({ ...h, kind: h.saved ? "Saved" : "" }, null); }, 520); };
+    b.onpointerup = b.onpointercancel = b.onpointerleave = () => clearTimeout(lp);
+    b.oncontextmenu = e => e.preventDefault();
     im.loading = "lazy"; im.alt = "Favorite from " + h.blog; im.referrerPolicy = "no-referrer";
     if (h.saved) savedGet(h.k).then(r => { if (r?.blob) { const u = URL.createObjectURL(r.blob); favUrls.push(u); im.src = u; } else b.remove(); }).catch(() => b.remove());
     else im.src = h.img;
     im.onerror = () => b.remove();
-    b.append(im); b.onclick = () => openViewer({ ...h, img: im.src, kind: h.saved ? "Saved" : "" }, null);
+    b.append(im); b.onclick = () => { if (!held) openViewer({ ...h, img: im.src, kind: h.saved ? "Saved" : "" }, null); };
     box.append(b);
   }
 }
+
+// ---- Boards: sort Favorites into your own collections, and play one as a feed ----
+let boardsList = store.get("reedly.boards", []), favBoard = null;
+const saveHearts = () => store.set("reedly.hearts", hearts);
+function newBoard() {
+  const n = (prompt("Name the new board (for example Cars, Homes, Watches)") || "").trim().slice(0, 30);
+  if (!n) return null; if (!boardsList.includes(n)) { boardsList = [...boardsList, n]; store.set("reedly.boards", boardsList); } return n;
+}
+function openBoardPicker(it, slide) {
+  if (!heartSet.has(it.k)) toggleHeart(it, slide);
+  const h = hearts.find(x => x.k === it.k); if (!h) return;
+  const p = document.getElementById("menuPanel"); p.innerHTML = "";
+  const t = document.createElement("h2"); t.textContent = "Add to board"; p.append(t);
+  const draw = () => {
+    p.querySelectorAll("button").forEach(b => b.remove());
+    for (const n of boardsList) {
+      const on = (h.boards || []).includes(n), b = document.createElement("button"); b.textContent = (on ? "✓  " : "     ") + n;
+      b.onclick = () => { h.boards = on ? h.boards.filter(x => x !== n) : [...(h.boards || []), n]; saveHearts(); draw(); if (view === "favs") drawFavs(); };
+      p.append(b);
+    }
+    const nb = document.createElement("button"); nb.textContent = "＋  New board"; nb.onclick = () => { const n = newBoard(); if (n) { h.boards = [...new Set([...(h.boards || []), n])]; saveHearts(); draw(); if (view === "favs") drawFavs(); } }; p.append(nb);
+    const d = document.createElement("button"); d.textContent = "Done"; d.onclick = closeMenu; p.append(d);
+  };
+  draw(); document.getElementById("menu").hidden = false;
+}
+function drawBoardChips() {
+  const box = document.getElementById("favBoards"); box.innerHTML = "";
+  const chip = (label, val) => { const b = document.createElement("button"); b.textContent = label; b.setAttribute("aria-pressed", favBoard === val); b.onclick = () => { favBoard = val; drawFavs(); }; box.append(b); };
+  chip("All (" + hearts.length + ")", null);
+  for (const n of boardsList) chip(n + " (" + hearts.filter(h => (h.boards || []).includes(n)).length + ")", n);
+  const nb = document.createElement("button"); nb.textContent = "＋ New board"; nb.onclick = () => { const n = newBoard(); if (n) { favBoard = n; drawFavs(); toast("Hold a photo, then Add to board"); } }; box.append(nb);
+  document.getElementById("favActs").hidden = !favBoard;
+}
+document.getElementById("bDel").onclick = () => {
+  if (!favBoard || !confirm("Delete the board \"" + favBoard + "\"? Its photos stay in Favorites.")) return;
+  boardsList = boardsList.filter(n => n !== favBoard); store.set("reedly.boards", boardsList);
+  for (const h of hearts) if (h.boards) h.boards = h.boards.filter(n => n !== favBoard); saveHearts(); favBoard = null; drawFavs();
+};
+const bfUrls = [];
+document.getElementById("bPlay").onclick = async () => {
+  const list = hearts.filter(h => (h.boards || []).includes(favBoard)); if (!list.length) { toast("This board is empty. Hold a photo, then Add to board."); return; }
+  const box = document.getElementById("bfList"); box.innerHTML = ""; while (bfUrls.length) URL.revokeObjectURL(bfUrls.pop());
+  for (const h of list) {
+    const sec = document.createElement("section"), bb = document.createElement("img"), bm = document.createElement("img");
+    bb.className = "bb"; bm.className = "bm"; bb.alt = ""; bm.alt = "From " + h.blog; bm.loading = bb.loading = "lazy"; bm.referrerPolicy = bb.referrerPolicy = "no-referrer";
+    const set = u => { bm.src = bb.src = u; };
+    if (h.saved) savedGet(h.k).then(r => { if (r?.blob) { const u = URL.createObjectURL(r.blob); bfUrls.push(u); set(u); } else sec.remove(); }).catch(() => sec.remove()); else set(h.big || bigOf(h.img));
+    bm.onerror = () => { if (!h.saved && bm.src !== h.img) set(h.img); else sec.remove(); };
+    bm.onclick = () => openViewer({ ...h, img: bm.src, kind: h.saved ? "Saved" : "" }, null);
+    sec.append(bb, bm); box.append(sec);
+  }
+  box.scrollTop = 0; document.getElementById("boardFeed").hidden = false; history.pushState({ board: 1 }, "");
+};
+document.getElementById("bfClose").onclick = () => history.back();
+addEventListener("popstate", () => { if (viewer.hidden && !document.getElementById("boardFeed").hidden) document.getElementById("boardFeed").hidden = true; });
 
 // ---- Full-size photo: pinch to zoom, drag to look around, double-tap to zoom in ----
 const V = { s: 1, x: 0, y: 0, pts: new Map(), g: null, it: null, slide: null, last: 0 };
