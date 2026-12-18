@@ -55,8 +55,8 @@ html.night .icon[aria-pressed=true]{background:rgba(255,255,255,.12)}
 
 #feed{position:fixed;inset:0;overflow-y:auto;-webkit-overflow-scrolling:touch;scroll-snap-type:y mandatory;overscroll-behavior:contain;scrollbar-width:none}
 #feed::-webkit-scrollbar{display:none}
-.slide{height:100dvh;scroll-snap-align:start;scroll-snap-stop:always;padding:calc(env(safe-area-inset-top) + var(--bar) + var(--chips) + 4px) 10px calc(env(safe-area-inset-bottom) + var(--nav) + 8px);display:flex;transition:padding-top .25s ease}
-body.full .slide{padding-top:calc(env(safe-area-inset-top) + 10px)}
+.slide{height:100dvh;scroll-snap-align:start;scroll-snap-stop:always;padding:calc(env(safe-area-inset-top) + var(--bar) + var(--chips) + 4px) 6px calc(env(safe-area-inset-bottom) + 6px);display:flex;transition:padding-top .25s ease}
+body.full .slide{padding-top:calc(env(safe-area-inset-top) + 6px)}
 .card{position:relative;flex:1;border-radius:20px;overflow:hidden;background:var(--card);display:block;color:inherit;text-decoration:none;touch-action:pan-y;-webkit-touch-callout:none;user-select:none;-webkit-user-select:none;cursor:pointer}
 .card img{pointer-events:none;-webkit-user-drag:none}
 .card img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:0;transition:opacity .35s}
@@ -69,7 +69,7 @@ body.full .slide{padding-top:calc(env(safe-area-inset-top) + 10px)}
 /* Pixel Fold open (a near-square screen): two photos side by side */
 @media (min-aspect-ratio:3/4) and (min-width:600px) and (min-height:500px){
   #feed{display:grid;grid-template-columns:1fr 1fr;align-content:start;padding:0 5px}
-  .slide{padding-left:5px;padding-right:5px}
+  .slide{padding-left:3px;padding-right:3px}
   .tail,.note{grid-column:1/-1}
   .card img.main{object-fit:cover}.card img.back{display:none}
 }
@@ -170,8 +170,8 @@ body.full .slide{padding-top:calc(env(safe-area-inset-top) + 10px)}
 #menu .panel button{display:block;width:100%;min-height:52px;text-align:left;font-size:16px;border-top:1px solid #2c2c2c;padding:0 4px}
 #menu .panel button.danger{color:#ff8a8a}
 #menu .panel h2{font-size:17px;margin-bottom:10px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.card .fade{position:absolute;inset:auto 0 0;height:30%;background:linear-gradient(transparent,rgba(0,0,0,.8))}
-.card .meta{position:absolute;left:16px;right:16px;bottom:14px;font-size:14px;color:var(--soft);display:flex;justify-content:space-between;gap:12px}
+.card .fade{position:absolute;inset:auto 0 0;height:34%;background:linear-gradient(transparent,rgba(0,0,0,.8))}
+.card .meta{position:absolute;left:16px;right:16px;bottom:calc(var(--nav) + 6px);font-size:14px;color:var(--soft);display:flex;justify-content:space-between;gap:12px}
 .card .meta b{color:var(--ink);font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .note pre{margin-top:14px;font:12px/1.5 ui-monospace,monospace;color:#9a9a9a;white-space:pre-wrap;text-align:left}
 .tail{height:100dvh;scroll-snap-align:start;display:grid;place-items:center;color:var(--soft);font-size:15px}
