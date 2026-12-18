@@ -118,6 +118,7 @@ body.full .slide{padding-top:calc(env(safe-area-inset-top) + 10px)}
 .svbtns button:first-child{background:var(--tif);color:var(--onTif)}
 #svZip,#svOut{background:#2a2a2a!important;color:#fff!important}
 #svAuto{background:#1d2f2d!important;color:#81D8D0!important}
+#svDups{background:#2a2a2a!important;color:#fff!important}
 #svWipe{background:#2a2a2a!important;color:#ff8a8a!important}
 #svParts{background:#1b1b1b;border-radius:16px;padding:12px;margin:0 6px 16px}
 #svParts p{margin:0 0 10px!important}
@@ -258,6 +259,7 @@ html.night .tab[aria-pressed=true]{background:rgba(129,216,208,.16)}
   <div class="svbtns"><button id="svTest">Test a screenshot</button><button id="svImport">Import screenshots</button></div>
   <div class="svbtns"><button id="svZip">Import a zip of screenshots</button></div>
   <div class="svbtns"><button id="svOut">Save all to device</button></div>
+  <div class="svbtns"><button id="svDups">Remove duplicates</button></div>
   <div class="svbtns"><button id="svWipe">Delete all saved photos</button></div>
   <div id="svParts" hidden></div>
   <input type="file" id="zipFile" accept=".zip,application/zip,application/x-zip-compressed" hidden>
@@ -533,8 +535,8 @@ function tileBoxes(img) {
   // so a photo with a plain white background isn't mistaken for a gutter.
   let rows = runs(H, busyRow, W * 0.18);
   const full = Math.max(0, ...rows.map(([a, b]) => b - a));
-  const cutRows = rows.filter(([a, b]) => b - a < full * 0.92);
-  rows = rows.filter(([a, b]) => b - a >= full * 0.92);   // a photo cut off at the screen edge comes whole in the next screenshot
+  const cutRows = rows.filter(([a, b]) => b - a < full * 0.97);
+  rows = rows.filter(([a, b]) => b - a >= full * 0.97);   // a photo cut off at the screen edge comes whole in the next screenshot
   const ys = rows.flatMap(([a, b]) => { const o = []; for (let y = a; y < b; y += 4) o.push(y); return o; });
   const busyCol = x => { let s = 0, s2 = 0; for (const y of ys) { const v = lum((y * W + x) * 4); s += v; s2 += v * v; } const n = ys.length; return Math.sqrt(s2 / n - (s / n) ** 2) > 12; };
   const cols = ys.length ? runs(W, busyCol, W * 0.18) : [];
@@ -573,6 +575,16 @@ function enhance(cv) {
   og.putImageData(id, 0, 0); return o;
 }
 // A photo's fingerprint: 16x16 grey, each pixel above or below the average. The same photo in two screenshots matches.
+// Near-duplicates: the same photo cut from two screenshots can differ by a few pixels at the edges.
+// Two checks catch it: the whole photo's fingerprint, and one of just its middle (which edge trimming doesn't change).
+function centerPrint(src, w, h) {
+  const c = document.createElement("canvas"); c.width = c.height = 64;
+  c.getContext("2d").drawImage(src, w * 0.15, h * 0.15, w * 0.7, h * 0.7, 0, 0, 64, 64); return fingerprint(c);
+}
+const hexBits = h => { const a = new Uint32Array(8); for (let i = 0; i < 8; i++) a[i] = parseInt(h.slice(i * 8, i * 8 + 8), 16) >>> 0; return a; };
+const bitsOff = (a, b) => { let n = 0; for (let i = 0; i < 8; i++) { let x = (a[i] ^ b[i]) >>> 0; x -= (x >>> 1) & 0x55555555; x = (x & 0x33333333) + ((x >>> 2) & 0x33333333); n += (((x + (x >>> 4)) & 0x0f0f0f0f) * 0x01010101) >>> 24; } return n; };
+const SAME_FULL = 20, SAME_MID = 14;   // out of 256: photos that differ this little are the same picture
+function sameAs(list, f, m) { for (const o of list) if (bitsOff(o.f, f) <= SAME_FULL || (m && o.m && bitsOff(o.m, m) <= SAME_MID)) return o; return null; }
 function fingerprint(cv) {
   const t = document.createElement("canvas"); t.width = t.height = 16; const g = t.getContext("2d", { willReadFrequently: true });
   g.drawImage(cv, 0, 0, 16, 16); const d = g.getImageData(0, 0, 16, 16).data, v = [];
@@ -594,6 +606,7 @@ async function importShots(files) {
   const info = document.getElementById("savedInfo"); let added = 0, shots = 0, dup = 0;
   const say = t => { info.textContent = t; if (view === "saved") document.getElementById("svHint").textContent = t; };
   const have = new Set(await savedKeys().catch(() => [])); let restored = 0;
+  const prints = []; try { for (const r of await idb("readonly", st => st.getAll())) if (/^s[0-9a-f]{64}$/.test(r.k)) prints.push({ f: hexBits(r.k.slice(1)), m: r.c ? hexBits(r.c) : null }); } catch {}
   let lock = null; try { lock = await navigator.wakeLock?.request("screen"); } catch {}   // keeps the screen on while it works
   for (const f of files) {
     shots++; say("Cutting screenshot " + shots + " of " + files.length + "… " + added + " new photos, " + (restored ? restored + " originals put back, " : "") + dup + " repeats skipped. Keep Reedly open.");
@@ -608,9 +621,11 @@ async function importShots(files) {
           else dup++;
           continue;
         }
-        have.add(k);
+        const mid = centerPrint(cv, cv.width, cv.height), fb = hexBits(k.slice(1)), mb = hexBits(mid);
+        if (sameAs(prints, fb, mb)) { dup++; continue; }
+        have.add(k); prints.push({ f: fb, m: mb });
         const blob = await new Promise(r => enhance(cv).toBlob(r, "image/jpeg", 0.92));
-        await idb("readwrite", st => st.put({ k, blob, at: Date.now(), hd: 1 })); added++;
+        await idb("readwrite", st => st.put({ k, blob, at: Date.now(), hd: 1, c: mid })); added++;
       }
       URL.revokeObjectURL(url);
     } catch (e) { note("import: " + e.message); }
@@ -1506,6 +1521,34 @@ async function autoSort(quiet) {
   if (view === "saved") { const t = hint.textContent; await drawSavedView(true); if (!quiet) hint.textContent = t; }
 }
 document.getElementById("svAuto").onclick = () => autoSort(false);
+// Finds saved photos that are the same picture twice, keeps the first copy (and its category), removes the rest.
+document.getElementById("svDups").onclick = async () => {
+  const hint = document.getElementById("svHint"), btn = document.getElementById("svDups"); btn.disabled = true;
+  let lock = null; try { lock = await navigator.wakeLock?.request("screen"); } catch {}
+  try {
+    const all = (await idb("readonly", st => st.getAll())).sort((a, b) => a.at - b.at);
+    let n = 0;
+    for (const r of all) {   // older photos need their middle fingerprint worked out once
+      if (!r.c) try { const im = await createImageBitmap(r.blob); r.c = centerPrint(im, im.width, im.height); im.close?.(); await idb("readwrite", st => st.put(r)); } catch {}
+      if (++n % 25 === 0) hint.textContent = "Checking " + n.toLocaleString() + " of " + all.length.toLocaleString() + "… keep Reedly open.";
+    }
+    const kept = [], extra = [];
+    for (const r of all) {
+      const f = /^s[0-9a-f]{64}$/.test(r.k) ? hexBits(r.k.slice(1)) : null; if (!f) continue;
+      const m = r.c ? hexBits(r.c) : null, o = sameAs(kept, f, m);
+      if (o) { extra.push(r); if (!o.r.cat && r.cat) { o.r.cat = r.cat; o.fix = true; } } else kept.push({ f, m, r });
+    }
+    if (!extra.length) { hint.textContent = "No duplicates found among " + all.length.toLocaleString() + " saved photos."; }
+    else if (confirm("Found " + extra.length.toLocaleString() + " duplicates. Delete them? One copy of each photo stays. This can't be undone.")) {
+      for (const o of kept) if (o.fix) await idb("readwrite", st => st.put(o.r));
+      for (const r of extra) await idb("readwrite", st => st.delete(r.k));
+      const gone = new Set(extra.map(r => r.k)); hearts = hearts.filter(h => !gone.has(h.k)); store.set("reedly.hearts", hearts);
+      await drawSavedView(true); hint.textContent = "Removed " + extra.length.toLocaleString() + " duplicates. " + kept.length.toLocaleString() + " photos left.";
+    } else hint.textContent = "Found " + extra.length.toLocaleString() + " duplicates. Nothing deleted.";
+  } catch (e) { hint.textContent = "Couldn't check: " + e.message; }
+  try { await lock?.release(); } catch {}
+  btn.disabled = false;
+};
 // ---- AI enhance is switched off. Photos it already changed can be put back from the screenshots. ----
 async function aiBackStatus() {
   let n = 0; try { n = (await idb("readonly", st => st.getAll())).filter(r => r.hd === 2).length; } catch {}
