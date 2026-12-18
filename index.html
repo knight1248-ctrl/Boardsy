@@ -36,7 +36,7 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
 @media (prefers-reduced-motion:reduce){*{scroll-behavior:auto!important;transition:none!important}}
 
 header{position:fixed;inset:0 0 auto;z-index:5;padding-top:env(safe-area-inset-top);background:var(--barBg);color:var(--barInk);transition:transform .25s ease,background .4s}
-body.full header{transform:translateY(-100%)}
+body.full header{transform:translateY(calc(-100% - 6px));visibility:hidden;transition:transform .25s ease,background .4s,visibility 0s .25s}
 .bar{height:var(--bar);display:flex;align-items:center;gap:4px;padding:0 max(8px,env(safe-area-inset-right)) 0 max(18px,env(safe-area-inset-left))}
 .bar h1{flex:1;text-align:center;font:400 27px/1 Georgia,"Times New Roman",serif;letter-spacing:.03em;cursor:pointer}
 #favBtn[aria-pressed=true] svg{fill:currentColor}
