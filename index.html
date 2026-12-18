@@ -217,6 +217,16 @@ body.full .slide{padding-top:calc(env(safe-area-inset-top) + 6px)}
 .pclose{position:absolute;top:calc(env(safe-area-inset-top) + 8px);right:12px;width:44px;height:44px;display:grid;place-items:center;color:#81D8D0}
 .pclose[hidden]{display:none}
 .pclose svg{width:22px;height:22px;stroke:currentColor;fill:none;stroke-width:2.2;stroke-linecap:round}
+#aboutView{position:fixed;inset:0;z-index:12;background:var(--bg);color:#fff;display:flex;flex-direction:column}#aboutView[hidden]{display:none}
+.ain{flex:1;overflow-y:auto;padding:calc(env(safe-area-inset-top) + 28px) max(18px,env(safe-area-inset-right)) 20px max(18px,env(safe-area-inset-left));position:relative;max-width:560px;margin:0 auto;width:100%}
+.acrest{width:64px;height:64px;display:block;margin:0 auto 12px}
+#aboutView h2{font:400 30px/1.15 Georgia,"Times New Roman",serif;color:#fff;text-align:center;margin-bottom:4px}
+.alead{color:#9fcfc9;text-align:center;font-size:15px;margin-bottom:20px}
+.afeat{display:flex;gap:14px;align-items:flex-start;padding:13px 0;border-top:1px solid rgba(255,255,255,.08)}
+.afeat svg{flex:none;width:36px;height:36px;padding:7px;border-radius:10px;background:rgba(129,216,208,.14);stroke:#81D8D0;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.afeat b{display:block;font-size:15px;margin-bottom:2px}.afeat span{display:block;font-size:14px;color:var(--soft);line-height:1.4}
+#aboutView .pfoot{border-top:1px solid rgba(255,255,255,.08)}
+#aboutGo{width:100%;max-width:520px;display:block;margin:0 auto;height:52px;border-radius:26px;background:#81D8D0;color:#0B3B38;font-size:17px;font-weight:800}
 #splash{position:fixed;inset:0;z-index:60;background:#0B3B38;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:22px;transition:opacity .5s ease}
 #splash.out{opacity:0;pointer-events:none}
 #splash svg{width:132px;height:132px;animation:rise .9s ease both}
@@ -260,6 +270,16 @@ html.night .tab[aria-pressed=true]{background:rgba(129,216,208,.16)}
   <div id="groups"></div>
 </section>
 
+<section id="aboutView" hidden aria-labelledby="aboutTitle">
+  <div class="ain">
+    <button class="pclose" id="aboutClose" aria-label="Close"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+    <svg class="acrest" viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="32" r="32" fill="#0B3B38"/><circle cx="32" cy="32" r="26" fill="none" stroke="#E6C88A" stroke-width="1.6"/><circle cx="32" cy="32" r="23" fill="none" stroke="#81D8D0" stroke-width="0.9"/><text x="32" y="32" dy="0.35em" text-anchor="middle" font-family="Georgia,'Times New Roman',serif" font-size="34" fill="#81D8D0">R</text></svg>
+    <h2 id="aboutTitle">What Reedly can do</h2>
+    <p class="alead">A picture-first feed of what you love.</p>
+    <div class="afeat"><svg viewBox="0 0 24 24"><path d="M3 5h18v14H3zM3 15l5-4 4 3 3-2 6 5"/></svg><div><b>A feed of pictures, not reading</b><span>One photo at a time from Tumblr, Are.na, Bluesky and Wikimedia. You never see the same one twice, and reposts are skipped.</span></div></div><div class="afeat"><svg viewBox="0 0 24 24"><path d="M12 20.5 4.3 13a4.9 4.9 0 0 1 7-7l.7.7.7-.7a4.9 4.9 0 0 1 7 7z"/></svg><div><b>It learns your taste</b><span>Double-tap to heart a photo. It goes to Favorites and Reedly shows more like it right away.</span></div></div><div class="afeat"><svg viewBox="0 0 24 24"><path d="M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z"/></svg><div><b>Boards</b><span>Sort Favorites into your own boards, like Cars or Homes, and play any board as its own feed.</span></div></div><div class="afeat"><svg viewBox="0 0 24 24"><path d="M15 3h6v6M21 3l-7 7M9 21H3v-6M3 21l7-7"/></svg><div><b>Full size, zoom and swipe</b><span>Tap a photo to open it big, pinch to zoom, swipe left and right, pull down to close.</span></div></div><div class="afeat"><svg viewBox="0 0 24 24"><path d="M12 3v12M7 10l5 5 5-5M5 21h14"/></svg><div><b>Save, share, download</b><span>Hold any photo to save it, share it to any app, add it to a board, or hide a blog you don't like.</span></div></div><div class="afeat"><svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h10"/></svg><div><b>Your own picks</b><span>Choose your interests when you start. Add or remove blogs any time.</span></div></div><div class="afeat"><svg viewBox="0 0 24 24"><path d="M3 3h18v18H3zM3 9h18M9 3v18"/></svg><div><b>Saved photos from screenshots</b><span>Import screenshots or a whole zip: Reedly cuts out every photo, sharpens it, skips repeats, and sorts them into categories.</span></div></div><div class="afeat"><svg viewBox="0 0 24 24"><path d="M4 5h7v14H4zM13 5h7v14h-7z"/></svg><div><b>Made for foldables</b><span>On an open Fold, two photos sit side by side.</span></div></div><div class="afeat"><svg viewBox="0 0 24 24"><path d="M12 3a9 9 0 1 0 9 9M12 7v5l3 2"/></svg><div><b>Works offline, keeps itself fresh</b><span>Opens without signal and tells you when a new version is ready.</span></div></div><div class="afeat"><svg viewBox="0 0 24 24"><path d="M7 11V7a5 5 0 0 1 10 0v4M5 11h14v10H5z"/></svg><div><b>Private by design</b><span>No account. Your hearts, saved photos and settings stay on your phone. Back them up to move to another phone.</span></div></div>
+  </div>
+  <div class="pfoot"><button id="aboutGo">Start scrolling</button></div>
+</section>
 <section id="savedView" hidden aria-label="Saved photos">
   <div class="svhead"><h2 id="svTitle">Saved</h2>
     <button class="svic" id="svAddBtn" aria-label="Add photos"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button>
@@ -305,6 +325,7 @@ html.night .tab[aria-pressed=true]{background:rgba(129,216,208,.16)}
     <h2 id="sheetTitle">Blogs</h2>
     <p>Add a Tumblr blog by its name. Saved on this phone.</p>
     <form class="add" id="addForm"><input id="addName" placeholder="blog name, e.g. overclassy" autocomplete="off" autocapitalize="none"><button>Add</button></form>
+    <div class="row"><span>What Reedly can do</span><button id="aboutBtn">See</button></div>
     <div class="row"><span>Your interests</span><button id="interestsBtn">Change</button></div>
     <div class="row"><span id="backupInfo">Copy your setup to another phone</span><button id="backupBtn">Back up</button><button id="restoreBtn">Restore</button></div>
     <input type="file" id="restoreFile" hidden>
@@ -2013,6 +2034,12 @@ function nightBar() {
 nightBar(); setInterval(nightBar, 60000);
 
 if (firstRun) openPicker(false); else startFeed();
+// What Reedly can do: shown once to someone new (after they pick interests), and any time from the crest menu.
+function openAbout() { document.getElementById("aboutView").hidden = false; store.set("reedly.aboutSeen", true); }
+const closeAbout = () => { document.getElementById("aboutView").hidden = true; };
+document.getElementById("aboutClose").onclick = closeAbout; document.getElementById("aboutGo").onclick = closeAbout;
+document.getElementById("aboutBtn").onclick = () => { els.sheet.classList.remove("open"); document.getElementById("manage").setAttribute("aria-pressed", "false"); openAbout(); };
+if (!firstRun && store.get("reedly.interests", null) && !store.get("reedly.aboutSeen", false) && !store.get("reedly.seen", []).length) setTimeout(openAbout, 1500);
 // Opening page: the crest and name, until the first photos are ready (at least 1.3 s, at most 4 s).
 { const t0 = Date.now(), sp = document.getElementById("splash");
   const go = () => { sp.classList.add("out"); setTimeout(() => sp.remove(), 600); };
