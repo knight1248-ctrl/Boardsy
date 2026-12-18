@@ -117,7 +117,13 @@ body.full .slide{padding-top:calc(env(safe-area-inset-top) + 10px)}
 .svbtns button{flex:1;height:44px;border-radius:22px;background:#2a2a2a;font-weight:700;font-size:14px}
 .svbtns button:first-child{background:var(--tif);color:var(--onTif)}
 #svZip,#svOut{background:#2a2a2a!important;color:#fff!important}
-#svAuto{background:#1d2f2d!important;color:#81D8D0!important}
+.svhead{display:flex;align-items:center;gap:8px;margin:2px 6px 12px}
+.svhead h2{flex:1;margin:0!important;font-size:22px!important}
+.svic{width:42px;height:42px;border-radius:50%;background:#2a2a2a;display:grid;place-items:center;color:#fff}
+.svic svg{width:22px;height:22px;stroke:currentColor;fill:none;stroke-width:2.2;stroke-linecap:round}
+#svMoreBtn svg circle{fill:currentColor;stroke:none}
+#svAddBtn{background:var(--tif);color:var(--onTif)}
+#menuPanel p.msub{color:var(--soft);font-size:13px;margin:-4px 0 10px}
 #svDups{background:#2a2a2a!important;color:#fff!important}
 #svWipe{background:#2a2a2a!important;color:#ff8a8a!important}
 #svParts{background:#1b1b1b;border-radius:16px;padding:12px;margin:0 6px 16px}
@@ -254,13 +260,11 @@ html.night .tab[aria-pressed=true]{background:rgba(129,216,208,.16)}
 </section>
 
 <section id="savedView" hidden aria-label="Saved photos">
-  <h2 id="svTitle">Saved photos</h2>
-  <p>Photos cut from your screenshots. They stay on this phone. <span id="svStore"></span></p>
-  <div class="svbtns"><button id="svTest">Test a screenshot</button><button id="svImport">Import screenshots</button></div>
-  <div class="svbtns"><button id="svZip">Import a zip of screenshots</button></div>
-  <div class="svbtns"><button id="svOut">Save all to device</button></div>
-  <div class="svbtns"><button id="svDups">Remove duplicates</button></div>
-  <div class="svbtns"><button id="svWipe">Delete all saved photos</button></div>
+  <div class="svhead"><h2 id="svTitle">Saved</h2>
+    <button class="svic" id="svAddBtn" aria-label="Add photos"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button>
+    <button class="svic" id="svMoreBtn" aria-label="More options"><svg viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/></svg></button></div>
+  <div hidden><span id="svStore"></span><button id="svTest"></button><button id="svImport"></button><button id="svZip"></button><button id="svOut"></button><button id="svDups"></button><button id="svWipe"></button><button id="svAuto"></button></div>
+  <div class="bchips" id="svCats"></div>
   <div id="svParts" hidden></div>
   <input type="file" id="zipFile" accept=".zip,application/zip,application/x-zip-compressed" hidden>
   <input type="file" id="svTestFile" accept="image/*" hidden>
@@ -272,9 +276,6 @@ html.night .tab[aria-pressed=true]{background:rgba(129,216,208,.16)}
     <div class="svbtns"><button id="svSave">Save these</button><button id="svDone">Done</button></div>
   </div>
   <div id="aiBack" hidden><p id="aiBackTxt"></p><div class="svbtns"><button id="aiBackZip">Restore from my screenshots zip</button></div></div>
-  <h3 class="svh">Your saved photos</h3>
-  <div class="bchips" id="svCats"></div>
-  <div class="svbtns"><button id="svAuto">Auto-sort unsorted photos (experimental)</button></div>
   <div class="svsel"><p id="svHint"></p><button id="svSelBtn">Select</button></div>
   <div class="favs" id="svGrid"></div>
   <div id="svBar" hidden><span id="svBarN">0 selected</span><button id="svAllShown">All</button><button id="svMove">Move to…</button><button id="svSelDone">Done</button></div>
@@ -1160,7 +1161,7 @@ function drawCats() {
   const box = document.getElementById("svCats"); box.innerHTML = "";
   const count = c => c === "all" ? svEvery.length : c === "none" ? svEvery.filter(r => !r.cat).length : svEvery.filter(r => r.cat === c).length;
   const chip = (label, val) => { const b = document.createElement("button"); b.textContent = label + " (" + count(val).toLocaleString() + ")"; b.setAttribute("aria-pressed", svCat === val); b.onclick = () => { svCat = val; drawSavedView(true); }; box.append(b); };
-  chip("All", "all"); chip("Unsorted", "none"); for (const c of cats) chip(c, c);
+  chip("All", "all"); if (count("none") || svCat === "none") chip("Unsorted", "none"); for (const c of cats) if (count(c) || svCat === c) chip(c, c);
   const nb = document.createElement("button"); nb.textContent = "＋ New"; nb.onclick = () => { const n = newCat(); if (n) { svCat = n; drawSavedView(true); } }; box.append(nb);
   if (svCat !== "all" && svCat !== "none" && cats.includes(svCat)) {
     const ed = document.createElement("button"); ed.textContent = "Rename / delete “" + svCat + "”"; ed.onclick = () => catMenu(svCat); box.append(ed);
@@ -1207,9 +1208,9 @@ async function drawSavedView(keep) {
   if (svCat !== "all" && svCat !== "none" && !cats.includes(svCat)) svCat = "all";
   svAll = svCat === "all" ? svEvery : svCat === "none" ? svEvery.filter(r => !r.cat) : svEvery.filter(r => r.cat === svCat);
   drawCats();
-  document.getElementById("svTitle").textContent = "Saved photos" + (svEvery.length ? " (" + svEvery.length.toLocaleString() + ")" : "");
+  document.getElementById("svTitle").textContent = "Saved";
   storageLine().then(t => { const p = document.getElementById("svStore"); if (p) p.textContent = t; });
-  document.getElementById("svHint").textContent = !svEvery.length ? "None yet. Tap Test a screenshot to see how one gets cut, or Import screenshots to add them." : !svAll.length ? "Nothing here yet. Tap Select, pick photos, then Move to…" : "Newest first. Tap to view, hold for options. Select picks many at once.";
+  document.getElementById("svHint").textContent = !svEvery.length ? "None yet. Tap Test a screenshot to see how one gets cut, or Import screenshots to add them." : !svAll.length ? "Nothing here yet. Tap Select, pick photos, then Move to…" : svAll.length.toLocaleString() + " photos · tap to view, hold for options";
   svPage();
 }
 const svUrlOf = new Map();
@@ -1222,7 +1223,6 @@ function svPage() {
   for (const r of svAll.slice(svShown, svShown + 90)) {
     const u = savedItem(r).img;
     const b = document.createElement("button"), im = document.createElement("img"); im.src = u; im.loading = "lazy"; im.alt = "Saved photo" + (r.cat ? ", " + r.cat : ""); b.append(im);
-    if (r.cat && svCat === "all") { const t = document.createElement("span"); t.className = "cat"; t.textContent = r.cat; b.append(t); }
     if (svSel?.has(r.k)) b.classList.add("sel");
     let lp = 0, held = false;
     b.onpointerdown = () => { held = false; if (svSel) return; lp = setTimeout(() => { held = true; navigator.vibrate?.(12);
@@ -1548,6 +1548,25 @@ document.getElementById("svDups").onclick = async () => {
   } catch (e) { hint.textContent = "Couldn't check: " + e.message; }
   try { await lock?.release(); } catch {}
   btn.disabled = false;
+};
+// The two menus in the Saved header: ＋ to add photos, ⋯ for everything else.
+function svMenu(title, sub, items) {
+  const p = document.getElementById("menuPanel"); p.innerHTML = "";
+  const t = document.createElement("h2"); t.textContent = title; p.append(t);
+  if (sub) { const q = document.createElement("p"); q.className = "msub"; q.textContent = sub; p.append(q); }
+  for (const [label, id, cls] of items) { const b = document.createElement("button"); b.textContent = label; if (cls) b.className = cls; b.onclick = () => { closeMenu(); if (id) document.getElementById(id).click(); }; p.append(b); }
+  const x = document.createElement("button"); x.textContent = "Cancel"; x.onclick = closeMenu; p.append(x);
+  document.getElementById("menu").hidden = false;
+}
+document.getElementById("svAddBtn").onclick = () => svMenu("Add photos", "Cut photos out of your Linxspiration screenshots.", [
+  ["Import screenshots", "svImport"], ["Import a zip of screenshots", "zipFile"], ["Test one screenshot first", "svTest"]]);
+document.getElementById("svMoreBtn").onclick = async () => {
+  const where = svCat === "all" ? "" : " (" + (svCat === "none" ? "Unsorted" : svCat) + ")";
+  svMenu("Saved photos", (await storageLine()).split(". Your phone")[0], [
+    [autoRun ? "Stop auto-sort" : "Auto-sort unsorted photos", "svAuto"],
+    ["Remove duplicates", "svDups"],
+    [(document.getElementById("svParts").hidden ? "Save to device" : "Hide save panel") + where, "svOut"],
+    ["Delete all saved photos", "svWipe", "danger"]]);
 };
 // ---- AI enhance is switched off. Photos it already changed can be put back from the screenshots. ----
 async function aiBackStatus() {
