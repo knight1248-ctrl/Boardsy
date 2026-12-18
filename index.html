@@ -96,6 +96,17 @@ body.full .slide{padding-top:calc(env(safe-area-inset-top) + 10px)}
 #bfList img.bb{position:absolute;inset:-30px;width:calc(100% + 60px);height:calc(100% + 60px);object-fit:cover;filter:blur(28px) brightness(.5)}
 #bfList img.bm{position:relative;max-width:100%;max-height:100%;object-fit:contain}
 .bclose{position:absolute;top:calc(env(safe-area-inset-top) + 10px);left:12px;z-index:2}
+.svsel{display:flex;align-items:flex-start;gap:8px}.svsel p{flex:1}
+#svSelBtn{flex:none;height:34px;padding:0 14px;border-radius:17px;background:#2a2a2a;font-weight:700;font-size:13px;margin-right:6px}
+#svGrid button{position:relative}
+#svGrid.selecting button::after{content:"";position:absolute;top:6px;right:6px;width:22px;height:22px;border-radius:50%;border:2px solid #fff;background:rgba(0,0,0,.35)}
+#svGrid.selecting button.sel::after{content:"✓";background:var(--tif);border-color:var(--tif);color:var(--onTif);font-weight:900;font-size:14px;display:grid;place-items:center;line-height:1}
+#svGrid.selecting button.sel img{opacity:.75}
+#svGrid .cat{position:absolute;left:4px;bottom:4px;padding:2px 7px;border-radius:8px;background:rgba(0,0,0,.6);font-size:10px;font-weight:700;color:#fff;max-width:calc(100% - 8px);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#svBar{position:fixed;left:12px;right:12px;bottom:calc(env(safe-area-inset-bottom) + 84px);z-index:7;display:flex;align-items:center;gap:6px;padding:8px 8px 8px 16px;border-radius:24px;background:#f4f4f4;color:#111;box-shadow:0 6px 20px rgba(0,0,0,.45)}
+#svBar[hidden]{display:none}#svBar span{flex:1;font-weight:700;font-size:14px}
+#svBar button{height:38px;padding:0 12px;border-radius:19px;background:#e2e2e2;font-weight:800;font-size:13px;color:#111}
+#svBar #svMove{background:#0B3B38;color:#81D8D0}
 #toast{position:fixed;left:50%;bottom:calc(env(safe-area-inset-bottom) + var(--nav) + 16px);z-index:30;transform:translate(-50%,20px);max-width:calc(100% - 32px);padding:10px 16px;border-radius:20px;background:#f4f4f4;color:#111;font-size:14px;font-weight:600;opacity:0;pointer-events:none;transition:opacity .2s,transform .2s;text-align:center}
 #toast.on{opacity:1;transform:translate(-50%,0)}
 #favView{position:fixed;inset:0;z-index:4;overflow-y:auto;background:var(--bg);padding:calc(env(safe-area-inset-top) + var(--bar) + 12px) max(10px,env(safe-area-inset-right)) calc(env(safe-area-inset-bottom) + var(--nav) + 16px) max(10px,env(safe-area-inset-left))}
@@ -259,8 +270,10 @@ html.night .tab[aria-pressed=true]{background:rgba(129,216,208,.16)}
   </div>
   <div id="aiBack" hidden><p id="aiBackTxt"></p><div class="svbtns"><button id="aiBackZip">Restore from my screenshots zip</button></div></div>
   <h3 class="svh">Your saved photos</h3>
-  <p id="svHint"></p>
+  <div class="bchips" id="svCats"></div>
+  <div class="svsel"><p id="svHint"></p><button id="svSelBtn">Select</button></div>
   <div class="favs" id="svGrid"></div>
+  <div id="svBar" hidden><span id="svBarN">0 selected</span><button id="svAllShown">All</button><button id="svMove">Move to…</button><button id="svSelDone">Done</button></div>
   <div id="svMore"></div>
 </section>
 <section id="favView" hidden aria-label="Favorites"><h2 id="favTitle">Favorites</h2><p id="favNote"></p><div class="bchips" id="favBoards"></div><div class="bacts" id="favActs" hidden><button id="bPlay">Play this board</button><button id="bDel">Delete board</button></div><div class="favs" id="favs"></div></section>
@@ -1121,26 +1134,85 @@ document.getElementById("restoreFile").onchange = async e => {
 // ---- Saved tab: every photo cut from your screenshots, and a test that shows how a screenshot gets cut ----
 const svUrls = [];
 let svAll = [], svShown = 0;
-async function drawSavedView() {
+// ---- Categories for saved photos: chips to filter, Select to move many at once ----
+let cats = store.get("reedly.cats", ["Women & fashion", "Cars", "Architecture", "Interiors", "Gear & tech", "Travel & nature", "Food & drink"]);
+let svCat = "all", svSel = null;   // null = not selecting; else a Set of keys
+function newCat() { const n = (prompt("Name the new category") || "").trim().slice(0, 28); if (!n) return null; if (!cats.includes(n)) { cats = [...cats, n]; store.set("reedly.cats", cats); } return n; }
+function drawCats() {
+  const box = document.getElementById("svCats"); box.innerHTML = "";
+  const count = c => c === "all" ? svEvery.length : c === "none" ? svEvery.filter(r => !r.cat).length : svEvery.filter(r => r.cat === c).length;
+  const chip = (label, val) => { const b = document.createElement("button"); b.textContent = label + " (" + count(val).toLocaleString() + ")"; b.setAttribute("aria-pressed", svCat === val); b.onclick = () => { svCat = val; drawSavedView(true); }; box.append(b); };
+  chip("All", "all"); chip("Unsorted", "none"); for (const c of cats) chip(c, c);
+  const nb = document.createElement("button"); nb.textContent = "＋ New"; nb.onclick = () => { const n = newCat(); if (n) { svCat = n; drawSavedView(true); } }; box.append(nb);
+  if (svCat !== "all" && svCat !== "none" && cats.includes(svCat)) {
+    const ed = document.createElement("button"); ed.textContent = "Rename / delete “" + svCat + "”"; ed.onclick = () => catMenu(svCat); box.append(ed);
+  }
+}
+function catMenu(c) {
+  const p = document.getElementById("menuPanel"); p.innerHTML = "";
+  const t = document.createElement("h2"); t.textContent = c; p.append(t);
+  const add = (label, fn, cls) => { const b = document.createElement("button"); b.textContent = label; if (cls) b.className = cls; b.onclick = () => { closeMenu(); fn(); }; p.append(b); };
+  add("Rename", async () => { const n = (prompt("New name", c) || "").trim().slice(0, 28); if (!n || n === c) return; cats = cats.map(x => x === c ? n : x); store.set("reedly.cats", [...new Set(cats)]); await setCat(svEvery.filter(r => r.cat === c).map(r => r.k), n); svCat = n; drawSavedView(true); });
+  add("Delete category (photos go to Unsorted)", async () => { cats = cats.filter(x => x !== c); store.set("reedly.cats", cats); await setCat(svEvery.filter(r => r.cat === c).map(r => r.k), null); svCat = "all"; drawSavedView(true); }, "danger");
+  add("Cancel", () => {});
+  document.getElementById("menu").hidden = false;
+}
+async function setCat(keys, c) {
+  for (const k of keys) { const r = await savedGet(k).catch(() => null); if (!r) continue; if (c) r.cat = c; else delete r.cat; await idb("readwrite", st => st.put(r)); const m = svEvery.find(x => x.k === k); if (m) { if (c) m.cat = c; else delete m.cat; } }
+}
+function pickCat(keys, done) {
+  const p = document.getElementById("menuPanel"); p.innerHTML = "";
+  const t = document.createElement("h2"); t.textContent = "Move " + keys.length.toLocaleString() + (keys.length === 1 ? " photo" : " photos") + " to"; p.append(t);
+  const go = async c => { closeMenu(); toast("Moving…"); await setCat(keys, c); toast(keys.length + " moved to " + (c || "Unsorted")); done?.(); };
+  for (const c of cats) { const b = document.createElement("button"); b.textContent = c; b.onclick = () => go(c); p.append(b); }
+  const nb = document.createElement("button"); nb.textContent = "＋  New category"; nb.onclick = () => { const n = newCat(); if (n) go(n); }; p.append(nb);
+  const un = document.createElement("button"); un.textContent = "Unsorted"; un.onclick = () => go(null); p.append(un);
+  const x = document.createElement("button"); x.textContent = "Cancel"; x.onclick = closeMenu; p.append(x);
+  document.getElementById("menu").hidden = false;
+}
+function selUpdate() { document.getElementById("svBarN").textContent = svSel.size.toLocaleString() + " selected"; document.getElementById("svMove").disabled = !svSel.size; }
+function selStop() { svSel = null; document.getElementById("svBar").hidden = true; document.getElementById("svGrid").classList.remove("selecting"); document.getElementById("svSelBtn").textContent = "Select"; document.querySelectorAll("#svGrid button.sel").forEach(b => b.classList.remove("sel")); }
+document.getElementById("svSelBtn").onclick = () => {
+  if (svSel) { selStop(); return; }
+  svSel = new Set(); document.getElementById("svBar").hidden = false; document.getElementById("svGrid").classList.add("selecting"); document.getElementById("svSelBtn").textContent = "Cancel"; selUpdate();
+};
+document.getElementById("svSelDone").onclick = selStop;
+document.getElementById("svAllShown").onclick = () => { if (!svSel) return; for (const r of svAll) svSel.add(r.k); document.querySelectorAll("#svGrid button").forEach(b => b.classList.add("sel")); selUpdate(); };
+document.getElementById("svMove").onclick = () => { if (svSel?.size) pickCat([...svSel], () => { selStop(); drawSavedView(true); }); };
+let svEvery = [];
+async function drawSavedView(keep) {
   while (svUrls.length) URL.revokeObjectURL(svUrls.pop());
   const grid = document.getElementById("svGrid"); grid.innerHTML = ""; svShown = 0;
-  try { svAll = (await idb("readonly", st => st.getAll())).sort((a, b) => b.at - a.at); }
-  catch { svAll = []; document.getElementById("svHint").textContent = "Saved photos aren't available in this browser."; return; }
-  document.getElementById("svTitle").textContent = "Saved photos" + (svAll.length ? " (" + svAll.length.toLocaleString() + ")" : "");
+  if (!keep) selStop();
+  try { svEvery = (await idb("readonly", st => st.getAll())).sort((a, b) => b.at - a.at); }
+  catch { svEvery = []; svAll = []; document.getElementById("svHint").textContent = "Saved photos aren't available in this browser."; return; }
+  if (svCat !== "all" && svCat !== "none" && !cats.includes(svCat)) svCat = "all";
+  svAll = svCat === "all" ? svEvery : svCat === "none" ? svEvery.filter(r => !r.cat) : svEvery.filter(r => r.cat === svCat);
+  drawCats();
+  document.getElementById("svTitle").textContent = "Saved photos" + (svEvery.length ? " (" + svEvery.length.toLocaleString() + ")" : "");
   storageLine().then(t => { const p = document.getElementById("svStore"); if (p) p.textContent = t; });
-  document.getElementById("svHint").textContent = svAll.length ? "Newest first. Tap to see one full size, hold to delete it." : "None yet. Tap Test a screenshot to see how one gets cut, or Import screenshots to add them.";
+  document.getElementById("svHint").textContent = !svEvery.length ? "None yet. Tap Test a screenshot to see how one gets cut, or Import screenshots to add them." : !svAll.length ? "Nothing here yet. Tap Select, pick photos, then Move to…" : "Newest first. Tap to view, hold for options. Select picks many at once.";
   svPage();
 }
 function svPage() {
   const grid = document.getElementById("svGrid");
   for (const r of svAll.slice(svShown, svShown + 90)) {
     const u = URL.createObjectURL(r.blob); svUrls.push(u);
-    const b = document.createElement("button"), im = document.createElement("img"); im.src = u; im.loading = "lazy"; im.alt = "Saved photo"; b.append(im);
+    const b = document.createElement("button"), im = document.createElement("img"); im.src = u; im.loading = "lazy"; im.alt = "Saved photo" + (r.cat ? ", " + r.cat : ""); b.append(im);
+    if (r.cat && svCat === "all") { const t = document.createElement("span"); t.className = "cat"; t.textContent = r.cat; b.append(t); }
+    if (svSel?.has(r.k)) b.classList.add("sel");
     let lp = 0, held = false;
-    b.onpointerdown = () => { held = false; lp = setTimeout(async () => { held = true; if (confirm("Delete this saved photo?")) { await idb("readwrite", st => st.delete(r.k)); svAll = svAll.filter(x => x !== r); b.remove(); document.getElementById("svTitle").textContent = "Saved photos (" + svAll.length.toLocaleString() + ")"; } }, 550); };
+    b.onpointerdown = () => { held = false; if (svSel) return; lp = setTimeout(() => { held = true; navigator.vibrate?.(12);
+      const p = document.getElementById("menuPanel"); p.innerHTML = ""; const t = document.createElement("h2"); t.textContent = r.cat || "Unsorted"; p.append(t);
+      const add = (label, fn, cls) => { const x = document.createElement("button"); x.textContent = label; if (cls) x.className = cls; x.onclick = () => { closeMenu(); fn(); }; p.append(x); };
+      add("Move to…", () => setTimeout(() => pickCat([r.k], () => drawSavedView(true)), 0));
+      add("Select more", () => { document.getElementById("svSelBtn").click(); svSel.add(r.k); b.classList.add("sel"); selUpdate(); });
+      add("Delete this photo", async () => { if (!confirm("Delete this saved photo?")) return; await idb("readwrite", st => st.delete(r.k)); svEvery = svEvery.filter(x => x !== r); svAll = svAll.filter(x => x !== r); b.remove(); drawCats(); }, "danger");
+      add("Cancel", () => {});
+      document.getElementById("menu").hidden = false; }, 550); };
     b.onpointerup = b.onpointercancel = b.onpointerleave = () => clearTimeout(lp);
     b.oncontextmenu = e => e.preventDefault();
-    b.onclick = () => { if (!held) openViewer({ k: r.k, img: u, url: null, blog: "Saved", src: "Saved", tags: [], kind: "Saved" }, null); };
+    b.onclick = () => { if (held) return; if (svSel) { svSel.has(r.k) ? (svSel.delete(r.k), b.classList.remove("sel")) : (svSel.add(r.k), b.classList.add("sel")); selUpdate(); return; } openViewer({ k: r.k, img: u, url: null, blog: r.cat || "Saved", src: "Saved", tags: [], kind: "Saved" }, null); };
     grid.append(b);
   }
   svShown += 90;
@@ -1534,11 +1606,13 @@ document.getElementById("svOut").onclick = async () => {
   const box = document.getElementById("svParts");
   if (!box.hidden) { box.hidden = true; return; }
   let all = []; try { all = (await idb("readonly", st => st.getAll())).sort((a, b) => a.at - b.at); } catch {}
+  const catName = svCat === "all" ? "" : svCat === "none" ? "Unsorted" : svCat;
+  if (svCat === "none") all = all.filter(r => !r.cat); else if (svCat !== "all") all = all.filter(r => r.cat === svCat);
   box.innerHTML = ""; box.hidden = false;
   if (!all.length) { box.textContent = "No saved photos yet."; return; }
   const enh = all.filter(r => r.hd === 2).length, mb = x => x > 1e9 ? (x / 1e9).toFixed(1) + " GB" : Math.round(x / 1e6) + " MB";
   const intro = document.createElement("p");
-  intro.textContent = all.length.toLocaleString() + " photos (" + enh.toLocaleString() + " AI-enhanced), about " + mb(all.reduce((a, r) => a + r.blob.size, 0)) + ". They come in zip files of " + PART + ", saved to your Downloads. Tap each part in turn.";
+  intro.textContent = (catName ? catName + ": " : "") + all.length.toLocaleString() + " photos, about " + mb(all.reduce((a, r) => a + r.blob.size, 0)) + ". They come in zip files of " + PART + ", saved to your Downloads. Tap each part in turn.";
   box.append(intro);
   for (let i = 0; i < all.length; i += PART) {
     const chunk = all.slice(i, i + PART), n = i / PART + 1, b = document.createElement("button");
@@ -1547,8 +1621,8 @@ document.getElementById("svOut").onclick = async () => {
     b.onclick = async () => {
       b.disabled = true;
       try {
-        const zip = await makeZip(chunk.map((r, j) => ({ name: "Reedly " + String(i + j + 1).padStart(5, "0") + (r.hd === 2 ? " HD" : "") + ".jpg", blob: r.blob })), k => { if (k % 10 === 0) b.lastChild.textContent = "packing " + k + "/" + chunk.length; });
-        download(zip, "Reedly photos part " + n + ".zip");
+        const zip = await makeZip(chunk.map((r, j) => ({ name: (r.cat ? r.cat.replace(/[^\w ]+/g, "").trim() + "/" : "") + "Reedly " + String(i + j + 1).padStart(5, "0") + ".jpg", blob: r.blob })), k => { if (k % 10 === 0) b.lastChild.textContent = "packing " + k + "/" + chunk.length; });
+        download(zip, "Reedly " + (catName ? catName.replace(/[^\w ]+/g, "").trim() + " " : "") + "photos part " + n + ".zip");
         b.className = "done"; b.lastChild.textContent = "Saved ✓";
       } catch (e) { b.lastChild.textContent = "Failed: " + e.message; }
       b.disabled = false;
