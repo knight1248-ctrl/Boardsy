@@ -106,6 +106,7 @@ body.full .slide{padding-top:calc(env(safe-area-inset-top) + 10px)}
 .svbtns button{flex:1;height:44px;border-radius:22px;background:#2a2a2a;font-weight:700;font-size:14px}
 .svbtns button:first-child{background:var(--tif);color:var(--onTif)}
 #svZip,#svOut{background:#2a2a2a!important;color:#fff!important}
+#svWipe{background:#2a2a2a!important;color:#ff8a8a!important}
 #svParts{background:#1b1b1b;border-radius:16px;padding:12px;margin:0 6px 16px}
 #svParts p{margin:0 0 10px!important}
 #svParts button{display:flex;width:100%;align-items:center;justify-content:space-between;height:48px;padding:0 16px;border-radius:24px;background:var(--tif);color:var(--onTif);font-weight:800;margin-bottom:8px}
@@ -113,7 +114,7 @@ body.full .slide{padding-top:calc(env(safe-area-inset-top) + 10px)}
 #svParts button:disabled{opacity:.7}
 #svCheck{background:#1b1b1b;border-radius:16px;padding:12px 6px 2px;margin-bottom:18px}
 .svh{font-size:16px;margin:22px 6px 4px;color:#fff}
-#labBox{background:#161616;border-radius:16px;padding:2px 0 6px;margin:0 0 6px}
+#aiBack{background:#2a1f12;border-radius:16px;padding:12px 0 2px;margin:0 6px 10px}#aiBack[hidden]{display:none}#aiBack p{color:#f2d9a8!important}
 .cmp{position:relative;margin:0 6px 6px;border-radius:12px;overflow:hidden;background:#000;touch-action:pan-y;user-select:none}
 .cmp img{display:block;width:100%;height:auto;pointer-events:none}
 .cmp .bef{position:absolute;inset:0;overflow:hidden}
@@ -245,6 +246,7 @@ html.night .tab[aria-pressed=true]{background:rgba(129,216,208,.16)}
   <div class="svbtns"><button id="svTest">Test a screenshot</button><button id="svImport">Import screenshots</button></div>
   <div class="svbtns"><button id="svZip">Import a zip of screenshots</button></div>
   <div class="svbtns"><button id="svOut">Save all to device</button></div>
+  <div class="svbtns"><button id="svWipe">Delete all saved photos</button></div>
   <div id="svParts" hidden></div>
   <input type="file" id="zipFile" accept=".zip,application/zip,application/x-zip-compressed" hidden>
   <input type="file" id="svTestFile" accept="image/*" hidden>
@@ -255,16 +257,7 @@ html.night .tab[aria-pressed=true]{background:rgba(129,216,208,.16)}
     <div class="favs" id="svCrops"></div>
     <div class="svbtns"><button id="svSave">Save these</button><button id="svDone">Done</button></div>
   </div>
-  <div id="labBox">
-  <h3 class="svh">AI enhance</h3>
-  <p>Upscales saved photos 4× with AI. Try a few first: drag the line to compare. Nothing changes unless you tap Keep or Enhance all.</p>
-  <div class="svbtns"><button id="labAll">Enhance all saved photos</button></div>
-  <p id="labAllStatus"></p>
-  <div class="svbtns"><button id="labRand">Try 3 saved photos</button><button id="labPick">Try a photo</button></div>
-  <input type="file" id="labFile" accept="image/*" hidden>
-  <p id="labStatus"></p>
-  <div id="labOut"></div>
-</div>
+  <div id="aiBack" hidden><p id="aiBackTxt"></p><div class="svbtns"><button id="aiBackZip">Restore from my screenshots zip</button></div></div>
   <h3 class="svh">Your saved photos</h3>
   <p id="svHint"></p>
   <div class="favs" id="svGrid"></div>
@@ -572,15 +565,21 @@ async function importShots(files) {
   keepStorage();
   const info = document.getElementById("savedInfo"); let added = 0, shots = 0, dup = 0;
   const say = t => { info.textContent = t; if (view === "saved") document.getElementById("svHint").textContent = t; };
-  const have = new Set(await savedKeys().catch(() => []));
+  const have = new Set(await savedKeys().catch(() => [])); let restored = 0;
   let lock = null; try { lock = await navigator.wakeLock?.request("screen"); } catch {}   // keeps the screen on while it works
   for (const f of files) {
-    shots++; say("Cutting screenshot " + shots + " of " + files.length + "… " + added + " new photos, " + dup + " repeats skipped. Keep Reedly open.");
+    shots++; say("Cutting screenshot " + shots + " of " + files.length + "… " + added + " new photos, " + (restored ? restored + " originals put back, " : "") + dup + " repeats skipped. Keep Reedly open.");
     try {
       const b = f.blob ? await f.blob() : f, url = URL.createObjectURL(b), img = new Image(); img.src = url; await img.decode();
       for (const cv of tiles(img)) {
         const k = "s" + fingerprint(cv);
-        if (have.has(k)) { dup++; continue; }
+        if (have.has(k)) {
+          // Already saved. If that copy was AI-enhanced, put the real photo from the screenshot back.
+          const old = await savedGet(k).catch(() => null);
+          if (old?.hd === 2) { const blob = await new Promise(r => enhance(cv).toBlob(r, "image/jpeg", 0.92)); await idb("readwrite", st => st.put({ ...old, blob, hd: 1 })); restored++; }
+          else dup++;
+          continue;
+        }
         have.add(k);
         const blob = await new Promise(r => enhance(cv).toBlob(r, "image/jpeg", 0.92));
         await idb("readwrite", st => st.put({ k, blob, at: Date.now(), hd: 1 })); added++;
@@ -590,7 +589,7 @@ async function importShots(files) {
   }
   try { await lock?.release(); } catch {}
   await drawSaved(); info.textContent += " · added " + added + ", skipped " + dup + " repeats";
-  if (view === "saved") { await drawSavedView(); document.getElementById("svHint").textContent = "Done: added " + added + " photos from " + shots + " screenshots, skipped " + dup + " repeats."; }
+  if (view === "saved") { await drawSavedView(); document.getElementById("svHint").textContent = "Done: added " + added + " photos from " + shots + " screenshots" + (restored ? ", put back " + restored + " originals" : "") + ", skipped " + dup + " repeats."; }
   startFeed();
 }
 async function drawSaved() { try { const n = (await savedKeys()).length; document.getElementById("savedInfo").textContent = "Saved photos: " + n.toLocaleString(); } catch { document.getElementById("savedInfo").textContent = "Saved photos: not available here"; } }
@@ -853,7 +852,7 @@ let view = "feed";
 function showView(v) {
   view = v; els.status.hidden = v !== "status"; els.favView.hidden = v !== "favs"; document.getElementById("savedView").hidden = v !== "saved";
   document.getElementById("savedBtn").setAttribute("aria-pressed", v === "saved");
-  if (v === "saved") labAllStatus();
+  if (v === "saved") aiBackStatus();
   if (v === "saved") drawSavedView();
   document.getElementById("statusBtn").setAttribute("aria-pressed", v === "status");
   document.getElementById("favBtn").setAttribute("aria-pressed", v === "favs");
@@ -1313,43 +1312,6 @@ async function labAllStatus() {
   btn.disabled = !n || done >= n;
   p.textContent = n ? done.toLocaleString() + " of " + n.toLocaleString() + " enhanced. Keep Reedly open while it works; plugged in is best." : "";
 }
-document.getElementById("labAll").onclick = async () => {
-  const btn = document.getElementById("labAll"), p = document.getElementById("labAllStatus");
-  if (allRun) { allRun = false; btn.textContent = "Stopping…"; return; }
-  if (labBusy) return;
-  allRun = labBusy = true; btn.textContent = "Stop";
-  let lock = null; const wake = async () => { try { lock = await navigator.wakeLock?.request("screen"); } catch {} };
-  await wake(); const onVis = () => { if (document.visibilityState === "visible" && allRun) wake(); }; document.addEventListener("visibilitychange", onVis);
-  try {
-    await srLoad(t => p.textContent = t);
-    const keys = (await idb("readonly", st => st.getAll())).filter(r => r.hd !== 2).map(r => r.k);
-    const [n] = await labCount(); let doneNow = 0, t0 = performance.now();
-    for (const k of keys) {
-      if (!allRun) break;
-      if (document.visibilityState !== "visible") { await new Promise(r => { const f = () => { if (document.visibilityState === "visible" || !allRun) { document.removeEventListener("visibilitychange", f); r(); } }; document.addEventListener("visibilitychange", f); }); if (!allRun) break; }
-      try {
-        const r = await savedGet(k); if (!r?.blob || r.hd === 2) continue;
-        const out = await srRun(await srSource(r.blob, r.hd === 1));
-        const blob = await new Promise(res => out.after.toBlob(res, "image/jpeg", 0.92));
-        await idb("readwrite", st => st.put({ ...r, blob, hd: 2 }));
-      } catch (e) { note("enhance: " + e.message); }
-      doneNow++;
-      const each = (performance.now() - t0) / doneNow / 1000, left = keys.length - doneNow, eta = left * each;
-      p.textContent = "Enhancing… " + (n - left).toLocaleString() + " of " + n.toLocaleString() + " done · about " + (eta > 5400 ? (eta / 3600).toFixed(1) + " hours" : Math.max(1, Math.round(eta / 60)) + " min") + " left (" + each.toFixed(1) + " s each on the " + srEngine + "). Keep Reedly open.";
-      await new Promise(r => setTimeout(r, 20));
-    }
-  } catch (e) { p.textContent = "AI enhance didn't work here: " + e.message; }
-  document.removeEventListener("visibilitychange", onVis); try { await lock?.release(); } catch {}
-  allRun = labBusy = false; labAllStatus();
-};
-document.getElementById("labRand").onclick = async () => {
-  let all = []; try { all = await idb("readonly", st => st.getAll()); } catch {}
-  all = all.filter(r => r.hd !== 2);
-  if (!all.length) { document.getElementById("labStatus").textContent = "No saved photos yet. Use Try a photo instead."; return; }
-  labTry(shuffle(all).slice(0, 3).map(r => ({ k: r.k, blob: r.blob, hd: r.hd === 1 })));
-};
-document.getElementById("labPick").onclick = () => document.getElementById("labFile").click();
-document.getElementById("labFile").onchange = e => { const f = e.target.files[0]; e.target.value = ""; if (f) labTry([{ k: null, blob: f, hd: false }]); };
 
 // ---- The same photo reposted by different blogs: a tiny picture fingerprint catches it before you see it twice ----
 let fps = store.get("reedly.fps", []), fpArr = fps.map(h => [parseInt(h.slice(0, 8), 16) >>> 0, parseInt(h.slice(8), 16) >>> 0]), fpT = 0;
@@ -1386,13 +1348,32 @@ async function dupCheck(it, slide) {
   clearTimeout(fpT); fpT = setTimeout(() => store.set("reedly.fps", fps), 3000);
 }
 
+// Start over: removes every saved photo from this phone, so the screenshots can be imported fresh.
+document.getElementById("svWipe").onclick = async () => {
+  let n = 0; try { n = (await savedKeys()).length; } catch {}
+  if (!n) { toast("No saved photos to delete"); return; }
+  if (!confirm("Delete all " + n.toLocaleString() + " saved photos from this phone? This can't be undone. Your screenshots aren't touched, so you can import them again.")) return;
+  try { await idb("readwrite", st => st.clear()); } catch (e) { toast("Couldn't delete: " + e.message); return; }
+  const isSaved = k => /^s[0-9a-f]{64}$/.test(k);
+  viewed = viewed.filter(k => !isSaved(k)); for (const k of [...viewedSet]) if (isSaved(k)) viewedSet.delete(k); store.set("reedly.seen", viewed);   // re-imported photos show again
+  hearts = hearts.filter(h => !h.saved); for (const k of [...heartSet]) if (isSaved(k)) heartSet.delete(k); store.set("reedly.hearts", hearts);
+  await drawSavedView(); document.getElementById("svHint").textContent = "Deleted " + n.toLocaleString() + " saved photos. Import your screenshots or zip to start over.";
+  startFeed();
+};
+// ---- AI enhance is switched off. Photos it already changed can be put back from the screenshots. ----
+async function aiBackStatus() {
+  let n = 0; try { n = (await idb("readonly", st => st.getAll())).filter(r => r.hd === 2).length; } catch {}
+  document.getElementById("aiBack").hidden = !n;
+  document.getElementById("aiBackTxt").textContent = n.toLocaleString() + " saved photos were AI-enhanced. To get the real ones back, import the same screenshots or zip again: Reedly re-cuts them and swaps the originals in. New photos aren't added twice.";
+}
+document.getElementById("aiBackZip").onclick = () => document.getElementById("zipFile").click();
 // ---- Updates: notice when a newer Reedly is on the site, and work offline ----
 let myTag = null;
 async function checkUpdate() {
   try {
     const r = await fetch(location.pathname, { method: "HEAD", cache: "no-store" }), tag = r.headers.get("etag") || r.headers.get("last-modified");
     if (!tag) return; if (myTag === null) { myTag = tag; return; }
-    if (tag !== myTag) { document.getElementById("updTxt").textContent = "New version of Reedly ready" + (allRun ? ". AI enhance will pause; tap Continue after." : ""); document.getElementById("updBar").hidden = false; }
+    if (tag !== myTag) { document.getElementById("updTxt").textContent = "New version of Reedly ready" + ""; document.getElementById("updBar").hidden = false; }
   } catch {}
 }
 document.getElementById("updGo").onclick = () => location.reload();
