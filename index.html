@@ -117,6 +117,7 @@ body.full .slide{padding-top:calc(env(safe-area-inset-top) + 10px)}
 .svbtns button{flex:1;height:44px;border-radius:22px;background:#2a2a2a;font-weight:700;font-size:14px}
 .svbtns button:first-child{background:var(--tif);color:var(--onTif)}
 #svZip,#svOut{background:#2a2a2a!important;color:#fff!important}
+#svAuto{background:#1d2f2d!important;color:#81D8D0!important}
 #svWipe{background:#2a2a2a!important;color:#ff8a8a!important}
 #svParts{background:#1b1b1b;border-radius:16px;padding:12px;margin:0 6px 16px}
 #svParts p{margin:0 0 10px!important}
@@ -271,6 +272,7 @@ html.night .tab[aria-pressed=true]{background:rgba(129,216,208,.16)}
   <div id="aiBack" hidden><p id="aiBackTxt"></p><div class="svbtns"><button id="aiBackZip">Restore from my screenshots zip</button></div></div>
   <h3 class="svh">Your saved photos</h3>
   <div class="bchips" id="svCats"></div>
+  <div class="svbtns"><button id="svAuto">Auto-sort unsorted photos (experimental)</button></div>
   <div class="svsel"><p id="svHint"></p><button id="svSelBtn">Select</button></div>
   <div class="favs" id="svGrid"></div>
   <div id="svBar" hidden><span id="svBarN">0 selected</span><button id="svAllShown">All</button><button id="svMove">Move to…</button><button id="svSelDone">Done</button></div>
@@ -617,6 +619,7 @@ async function importShots(files) {
   await drawSaved(); info.textContent += " · added " + added + ", skipped " + dup + " repeats";
   if (view === "saved") { await drawSavedView(); document.getElementById("svHint").textContent = "Done: added " + added + " photos from " + shots + " screenshots" + (restored ? ", put back " + restored + " originals" : "") + ", skipped " + dup + " repeats."; }
   startFeed();
+  if (added && store.get("reedly.autoOK", false) && !autoRun) autoSort(true);
 }
 async function drawSaved() { try { const n = (await savedKeys()).length; document.getElementById("savedInfo").textContent = "Saved photos: " + n.toLocaleString(); } catch { document.getElementById("savedInfo").textContent = "Saved photos: not available here"; } }
 function makeSaved() { const s = makeSource("Saved", false); s.saved = true; return s; }
@@ -1158,7 +1161,7 @@ function catMenu(c) {
   document.getElementById("menu").hidden = false;
 }
 async function setCat(keys, c) {
-  for (const k of keys) { const r = await savedGet(k).catch(() => null); if (!r) continue; if (c) r.cat = c; else delete r.cat; await idb("readwrite", st => st.put(r)); const m = svEvery.find(x => x.k === k); if (m) { if (c) m.cat = c; else delete m.cat; } }
+  for (const k of keys) { const r = await savedGet(k).catch(() => null); if (!r) continue; if (c) r.cat = c; else delete r.cat; r.manual = 1; delete r.auto; await idb("readwrite", st => st.put(r)); const m = svEvery.find(x => x.k === k); if (m) { if (c) m.cat = c; else delete m.cat; } }
 }
 function pickCat(keys, done) {
   const p = document.getElementById("menuPanel"); p.innerHTML = "";
@@ -1445,6 +1448,59 @@ document.getElementById("svWipe").onclick = async () => {
   await drawSavedView(); document.getElementById("svHint").textContent = "Deleted " + n.toLocaleString() + " saved photos. Import your screenshots or zip to start over.";
   startFeed();
 };
+
+// ---- Auto-sort: a small picture-recognition model (MobileNet, from Google) runs on the phone and suggests a category.
+// It only labels photos; it never changes them. Photos you moved yourself are left alone.
+const AUTO = {
+  "Women & fashion": ["maillot", "bikini", "brassiere", "miniskirt", "gown", "jean", "cardigan", "trench coat", "fur coat", "stole", "kimono", "abaya", "overskirt", "hoopskirt", "sarong", "wig", "lipstick", "sunglass", "sunglasses", "necklace", "perfume", "face powder", "lotion", "hair spray", "purse", "sandal", "clog", "loafer", "cowboy boot", "suit", "bow tie", "windsor tie", "velvet", "bonnet", "cloak", "poncho", "jersey", "pajama", "sweatshirt", "bulletproof vest", "chain mail", "military uniform", "swimming trunks", "mask"],
+  "Cars": ["sports car", "convertible", "racer", "car wheel", "grille", "limousine", "cab", "minivan", "pickup", "jeep", "beach wagon", "model t", "go-kart", "tow truck", "disk brake", "police van", "moving van", "trailer truck", "motor scooter", "moped", "crash helmet", "garbage truck", "fire engine", "recreational vehicle", "half track", "snowmobile", "tractor", "forklift", "car mirror", "odometer", "gas pump", "parking meter", "seat belt"],
+  "Architecture": ["palace", "castle", "church", "mosque", "monastery", "dome", "bell cote", "triumphal arch", "library", "cinema", "planetarium", "boathouse", "greenhouse", "patio", "steel arch bridge", "suspension bridge", "viaduct", "prison", "obelisk", "stupa", "tile roof", "thatch", "barn", "fountain", "water tower", "picket fence", "sliding door", "altar", "worm fence", "stone wall", "brass", "triumphal arch", "megalith", "cliff dwelling", "yurt", "honeycomb", "maze", "pedestal", "street sign", "traffic light", "spiral", "bannister"],
+  "Interiors": ["dining table", "four-poster", "studio couch", "home theater", "wardrobe", "chiffonier", "bookcase", "quilt", "rocking chair", "folding chair", "table lamp", "lampshade", "entertainment center", "china cabinet", "medicine chest", "washbasin", "bathtub", "tub", "shower curtain", "window shade", "pillow", "fire screen", "throne", "cradle", "vase", "pot", "barber chair", "park bench", "doormat", "prayer rug", "mosquito net", "plate rack", "sliding door", "window screen", "bookshop", "restaurant"],
+  "Gear & tech": ["laptop", "notebook", "desktop computer", "computer keyboard", "mouse", "monitor", "screen", "ipod", "cellular telephone", "digital watch", "analog clock", "wall clock", "stopwatch", "reflex camera", "polaroid camera", "lens cap", "loupe", "joystick", "remote control", "modem", "hard disc", "desk", "wallet", "backpack", "fountain pen", "ballpoint", "pencil case", "rule", "binder", "envelope", "radio", "tape player", "cd player", "cassette player", "microphone", "switch", "power drill", "letter opener", "combination lock", "padlock", "space bar", "typewriter keyboard", "printer", "projector", "television", "hand-held computer", "magnetic compass", "sundial", "binoculars", "torch", "lighter", "screwdriver", "chain saw", "revolver", "rifle", "holster", "mailbag", "sleeping bag", "tripod", "oscilloscope", "dial telephone", "pay-phone", "photocopier", "scale", "barometer"],
+  "Travel & nature": ["valley", "alp", "cliff", "seashore", "lakeside", "volcano", "coral reef", "sandbar", "promontory", "geyser", "yawl", "catamaran", "schooner", "speedboat", "liner", "trimaran", "canoe", "gondola", "airliner", "airship", "wing", "pier", "dock", "breakwater", "umbrella", "parachute", "balloon", "paddle", "lifeboat", "fireboat", "container ship", "aircraft carrier", "submarine", "warplane", "space shuttle", "mountain tent", "daisy", "rapeseed", "hay", "ski", "dogsled", "bobsled", "steam locomotive", "passenger car", "electric locomotive", "bullet train", "streetcar", "trolleybus", "golf ball", "sandal"],
+  "Food & drink": ["espresso", "cup", "coffee mug", "red wine", "wine bottle", "beer bottle", "beer glass", "cocktail shaker", "goblet", "pizza", "plate", "burrito", "ice cream", "trifle", "cheeseburger", "hotdog", "bagel", "pretzel", "carbonara", "consomme", "hot pot", "guacamole", "meat loaf", "potpie", "chocolate sauce", "dough", "french loaf", "eggnog", "menu", "strawberry", "orange", "lemon", "banana", "pineapple", "pomegranate", "fig", "whiskey jug", "teapot", "espresso maker", "frying pan", "wok", "dutch oven", "mashed potato", "head cabbage", "broccoli", "mushroom", "bakery", "butcher shop", "grocery store", "confectionery", "measuring cup", "wooden spoon", "corkscrew", "can opener", "water jug", "pitcher", "punch bag"]
+};
+const AUTO_KEY = (() => { const m = []; for (const [c, ks] of Object.entries(AUTO)) for (const k of ks) m.push([k, c]); return new Map(m); })();
+let autoModel = null, autoRun = false;
+async function autoLoad(say) {
+  if (autoModel) return autoModel;
+  const js = src => new Promise((res, rej) => { const t = document.createElement("script"); t.src = src; t.onload = res; t.onerror = () => rej(new Error("couldn't load " + src.split("/").slice(-1)[0])); document.head.append(t); });
+  say("Loading the sorting model (about 15 MB, once)…");
+  if (!window.tf) await js("https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@4.22.0/dist/tf.min.js");
+  if (!window.mobilenet) await js("https://cdn.jsdelivr.net/npm/@tensorflow-models/mobilenet@2.1.1/dist/mobilenet.min.js");
+  autoModel = await mobilenet.load({ version: 2, alpha: 1.0 });
+  return autoModel;
+}
+async function autoGuess(blob) {
+  const im = await createImageBitmap(blob), c = document.createElement("canvas"); c.width = c.height = 224;
+  const g = c.getContext("2d"), s = Math.max(224 / im.width, 224 / im.height); g.drawImage(im, (224 - im.width * s) / 2, (224 - im.height * s) / 2, im.width * s, im.height * s); im.close?.();
+  const preds = await autoModel.classify(c, 5), score = {};
+  for (const p of preds) for (const w of p.className.toLowerCase().split(/,\s*/)) { const cat = AUTO_KEY.get(w); if (cat) { score[cat] = (score[cat] || 0) + p.probability; break; } }
+  const best = Object.entries(score).sort((a, b) => b[1] - a[1])[0];
+  return best && best[1] >= 0.15 ? best[0] : null;
+}
+async function autoSort(quiet) {
+  const btn = document.getElementById("svAuto"), hint = document.getElementById("svHint"), say = t => { if (!quiet) hint.textContent = t; };
+  if (autoRun) { autoRun = false; btn.textContent = "Stopping…"; return; }
+  autoRun = true; if (!quiet) btn.textContent = "Stop auto-sort";
+  let lock = null; if (!quiet) try { lock = await navigator.wakeLock?.request("screen"); } catch {}
+  let sorted = 0, left = 0, n = 0;
+  try {
+    await autoLoad(say);
+    store.set("reedly.autoOK", true);
+    for (const r0 of (await idb("readonly", st => st.getAll())).filter(r => !r.cat && !r.manual && !r.autoTried)) {
+      if (!autoRun) break;
+      const r = await savedGet(r0.k).catch(() => null); if (!r || r.cat || r.manual) continue;
+      try { const c = await autoGuess(r.blob); if (c) { if (!cats.includes(c)) { cats = [...cats, c]; store.set("reedly.cats", cats); } r.cat = c; r.auto = 1; sorted++; } else { r.autoTried = 1; left++; } await idb("readwrite", st => st.put(r)); } catch {}
+      if (++n % 10 === 0) say("Sorting… " + sorted.toLocaleString() + " sorted, " + left.toLocaleString() + " unsure so far. Keep Reedly open.");
+    }
+    say("Done: sorted " + sorted.toLocaleString() + " photos. " + (left ? left.toLocaleString() + " it wasn't sure about stay in Unsorted for you to move." : "") + " Check each category and move any it got wrong.");
+  } catch (e) { say("Auto-sort couldn't start here: " + e.message + ". Manual sorting still works."); }
+  try { await lock?.release(); } catch {}
+  autoRun = false; btn.textContent = "Auto-sort unsorted photos (experimental)";
+  if (view === "saved") { const t = hint.textContent; await drawSavedView(true); if (!quiet) hint.textContent = t; }
+}
+document.getElementById("svAuto").onclick = () => autoSort(false);
 // ---- AI enhance is switched off. Photos it already changed can be put back from the screenshots. ----
 async function aiBackStatus() {
   let n = 0; try { n = (await idb("readonly", st => st.getAll())).filter(r => r.hd === 2).length; } catch {}
