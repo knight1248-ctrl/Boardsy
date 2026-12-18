@@ -163,7 +163,7 @@ body.full .slide{padding-top:calc(env(safe-area-inset-top) + 10px)}
 .vtop{top:0;padding-top:calc(env(safe-area-inset-top) + 8px);background:linear-gradient(rgba(0,0,0,.6),transparent);padding-bottom:20px}
 .vbot{bottom:0;padding-bottom:calc(env(safe-area-inset-bottom) + 14px);background:linear-gradient(transparent,rgba(0,0,0,.6));padding-top:24px}
 .vbar span{flex:1;font-size:15px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.vbtn{height:44px;min-width:44px;padding:0 16px;border-radius:22px;background:rgba(255,255,255,.16);color:#fff;font-weight:700;font-size:15px;display:flex;align-items:center;justify-content:center;gap:6px}
+.vbtn{height:44px;min-width:44px;padding:0 13px;white-space:nowrap;flex:none;border-radius:22px;background:rgba(255,255,255,.16);color:#fff;font-weight:700;font-size:15px;display:flex;align-items:center;justify-content:center;gap:6px}
 .vbtn svg{width:20px;height:20px;stroke:currentColor;fill:none;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
 .vbtn.on svg{fill:#ff5a7a;stroke:#ff5a7a}
 #menu{position:fixed;inset:0;z-index:25;background:rgba(0,0,0,.55);display:flex;align-items:flex-end}
@@ -286,7 +286,7 @@ html.night .tab[aria-pressed=true]{background:rgba(129,216,208,.16)}
 <div id="viewer" hidden role="dialog" aria-label="Photo">
   <img id="vImg" alt="">
   <div class="vbar vtop"><button class="vbtn" id="vClose" aria-label="Close"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button><span id="vName"></span></div>
-  <div class="vbar vbot"><button class="vbtn" id="vHeart" aria-label="Favorite"><svg viewBox="0 0 24 24"><path d="M12 20.5 4.3 13a4.9 4.9 0 0 1 7-7l.7.7.7-.7a4.9 4.9 0 0 1 7 7z"/></svg><b id="vHeartTxt">Heart</b></button><button class="vbtn" id="vSave" aria-label="Save to device"><svg viewBox="0 0 24 24"><path d="M12 3v12M7 10l5 5 5-5M5 21h14"/></svg></button><button class="vbtn" id="vShare" aria-label="Share"><svg viewBox="0 0 24 24"><path d="M12 15V3M7 8l5-5 5 5M5 13v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6"/></svg></button><span></span><button class="vbtn" id="vOpen">Open post</button></div>
+  <div class="vbar vbot"><button class="vbtn" id="vHeart" aria-label="Favorite"><svg viewBox="0 0 24 24"><path d="M12 20.5 4.3 13a4.9 4.9 0 0 1 7-7l.7.7.7-.7a4.9 4.9 0 0 1 7 7z"/></svg><b id="vHeartTxt">Heart</b></button><button class="vbtn" id="vKeep" aria-label="Add to Saved photos"><svg viewBox="0 0 24 24"><path d="M6 3h12v18l-6-4-6 4z"/></svg></button><button class="vbtn" id="vSave" aria-label="Save to device"><svg viewBox="0 0 24 24"><path d="M12 3v12M7 10l5 5 5-5M5 21h14"/></svg></button><button class="vbtn" id="vShare" aria-label="Share"><svg viewBox="0 0 24 24"><path d="M12 15V3M7 8l5-5 5 5M5 13v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6"/></svg></button><span></span><button class="vbtn" id="vOpen">Open post</button></div>
 </div>
 <div id="menu" hidden role="dialog" aria-modal="true"><div class="panel" id="menuPanel"></div></div>
 <div id="updBar" hidden role="status"><span id="updTxt">New version of Reedly ready</span><button id="updGo">Refresh</button></div>
@@ -1699,6 +1699,24 @@ async function savePhoto(it) {
   download(b, "reedly-" + String(it.k || Date.now()).replace(/[^a-z0-9]/gi, "").slice(0, 16) + (b.type.includes("png") ? ".png" : ".jpg"));
   toast("Saved to your Downloads");
 }
+// Keep a feed photo in Saved, next to the screenshot photos, so it stays even if the blog deletes it.
+async function keepPhoto(it) {
+  if (it.kind === "Saved") { toast("Already in Saved"); return; }
+  toast("Adding to Saved…");
+  const blob = await photoBlob(it);
+  if (!blob) { toast("This photo can't be added from here"); return; }
+  try {
+    const im = await createImageBitmap(blob), c = document.createElement("canvas"); c.width = im.width; c.height = im.height; c.getContext("2d").drawImage(im, 0, 0);
+    const k = "s" + fingerprint(c), mid = centerPrint(c, c.width, c.height); im.close?.();
+    const prints = []; for (const r of await idb("readonly", st => st.getAll())) if (/^s[0-9a-f]{64}$/.test(r.k)) prints.push({ f: hexBits(r.k.slice(1)), m: r.c ? hexBits(r.c) : null });
+    if (sameAs(prints, hexBits(k.slice(1)), hexBits(mid))) { toast("Already in Saved"); return; }
+    await idb("readwrite", st => st.put({ k, blob, at: Date.now(), hd: 1, c: mid, from: it.blog, link: it.url || null }));
+    markSeen(k);   // you've seen it, so it won't come back round in the feed as a Saved photo
+    toast("Added to Saved");
+    if (store.get("reedly.autoOK", false) && !autoRun) autoSort(true);
+  } catch (e) { toast("Couldn't add it: " + e.message); }
+}
+document.getElementById("vKeep").onclick = () => V.it && keepPhoto(V.it);
 document.getElementById("vSave").onclick = () => V.it && savePhoto(V.it);
 // Zip files with no compression (photos are already compressed), built one photo at a time.
 const CRC_T = (() => { const t = new Uint32Array(256); for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
@@ -1762,6 +1780,7 @@ function openMenu(it, slide) {
   const add = (label, fn, cls) => { const b = document.createElement("button"); b.textContent = label; if (cls) b.className = cls; b.onclick = () => { closeMenu(); fn(); }; p.append(b); };
   add(heartSet.has(it.k) ? "Remove from Favorites" : "♥  Heart it, and show more like it", () => { if (!heartSet.has(it.k)) burst(slide.querySelector(".card")); toggleHeart(it, slide); });
   add("Add to board…", () => setTimeout(() => openBoardPicker(it, slide), 0));
+  if (it.kind !== "Saved") add("Add to Saved photos", () => keepPhoto(it));
   add("Save to device", () => savePhoto(it));
   add("Share", () => sharePhoto(it));
   if (it.url) add("Open the post", () => window.open(it.url, "_blank", "noopener"));
@@ -1901,6 +1920,7 @@ function vShow(it, slide) {
   vImg.src = big; vImg.alt = "Photo from " + it.blog; vImg.referrerPolicy = "no-referrer";
   document.getElementById("vName").textContent = it.blog + (V.list ? "  ·  " + (V.idx + 1).toLocaleString() + " / " + V.list.length.toLocaleString() : "");
   document.getElementById("vOpen").style.visibility = it.url ? "visible" : "hidden";
+  document.getElementById("vKeep").style.display = it.kind === "Saved" ? "none" : "";
   vHeartBtn();
   // load the neighbours early so the next swipe is instant
   if (V.list) for (const d of [1, -1]) { const e = V.list[V.idx + d]; if (e) Promise.resolve(V.toItem(e)).then(n => { if (n?.img) { const p = new Image(); p.referrerPolicy = "no-referrer"; p.src = n.big || (n.kind === "Saved" ? n.img : bigOf(n.img)); } }).catch(() => {}); }
