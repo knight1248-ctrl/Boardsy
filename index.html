@@ -572,7 +572,18 @@ async function fillArena(src) {
 // ---- Saved photos: screenshots of photo grids, cut into photos on this phone and kept only here ----
 const DB = { db: null };
 function openDB() { return DB.db || (DB.db = new Promise((res, rej) => { const r = indexedDB.open("reedly", 1); r.onupgradeneeded = () => r.result.createObjectStore("saved", { keyPath: "k" }); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); })); }
-async function idb(mode, fn) { const db = await openDB(); return new Promise((res, rej) => { const t = db.transaction("saved", mode), st = t.objectStore("saved"); const out = fn(st); t.oncomplete = () => res(out?.result ?? out); t.onerror = () => rej(t.error); }); }
+// Sync needs to know which saved photos changed or were deleted, so writes go through a thin wrapper.
+const PH = { gone: store.get("reedly.photoGone", {}), onchange: null };
+function wrapSt(raw) {
+  const touch = () => PH.onchange?.();
+  return {
+    put(r) { r.m = Date.now(); const q = raw.put(r); touch(); return q; },
+    delete(k) { PH.gone[k] = Date.now(); localStorage.setItem("reedly.photoGone", JSON.stringify(PH.gone)); const q = raw.delete(k); touch(); return q; },
+    clear() { const q = raw.getAllKeys(); q.onsuccess = () => { const now = Date.now(); for (const k of q.result) PH.gone[k] = now; localStorage.setItem("reedly.photoGone", JSON.stringify(PH.gone)); touch(); }; return raw.clear(); },
+    get: (...a) => raw.get(...a), getAll: (...a) => raw.getAll(...a), getAllKeys: (...a) => raw.getAllKeys(...a), count: (...a) => raw.count(...a),
+  };
+}
+async function idb(mode, fn, quiet) { const db = await openDB(); return new Promise((res, rej) => { const t = db.transaction("saved", mode), raw = t.objectStore("saved"), st = mode === "readwrite" && !quiet ? wrapSt(raw) : raw; const out = fn(st); t.oncomplete = () => res(out?.result ?? out); t.onerror = () => rej(t.error); }); }
 const savedKeys = () => idb("readonly", st => st.getAllKeys());
 const savedGet = k => idb("readonly", st => st.get(k));
 // Finds the photo tiles in a screenshot: rows and columns of busy pixels between plain gutters and bars.
@@ -1250,10 +1261,13 @@ store.onset = (k, prev, v) => {
   syncDirty = true;
   if (k !== "reedly.seen") { clearTimeout(syncT); syncT = setTimeout(() => syncNow(), 5000); }   // photos seen go along later, to stay inside the free plan
 };
-function snapshot() {
+async function snapshot() {
   const data = {}; for (const k of SYNC_KEYS) { const v = store.get(k, null); if (v !== null) data[k] = v; }
   const cut = Date.now() - 90 * 864e5; for (const [k, t] of Object.entries(syncGone)) if (t < cut) delete syncGone[k];
-  return { v: 1, at: Date.now(), data, mod: syncMod, gone: syncGone };
+  for (const [k, t] of Object.entries(PH.gone)) if (t < cut) delete PH.gone[k];
+  let saved = null;
+  if (photoSyncOn()) try { saved = (await idb("readonly", st => st.getAll())).map(({ blob, ...r }) => ({ ...r, size: blob?.size || 0 })); } catch {}
+  return { v: 1, at: Date.now(), data, mod: syncMod, gone: syncGone, saved, photoGone: PH.gone };
 }
 // Combine another phone's copy into this one. Returns true when anything here changed.
 function mergeIn(r, first) {
@@ -1309,20 +1323,91 @@ async function syncNow(first) {
   try {
     const remote = await pull();
     const changed = remote ? mergeIn(remote, first) : false;
+    const pchanged = remote ? await mergePhotos(remote) : false;
     if (changed && !first) { reloadState(); toast("Synced from your other phone"); }
+    if (pchanged && view === "saved") drawSavedView(true);
     if (syncDirty || first || !remote || changed) {
-      const body = await gz(JSON.stringify(snapshot()));
+      const body = await gz(JSON.stringify(await snapshot()));
       const r = await fetchT(syncUrl(), { method: "PUT", body, headers: { "Content-Type": "application/octet-stream" } });
       if (!r.ok) { let e = ""; try { e = (await r.json()).error; } catch {} throw new Error(e || "status " + r.status); }
       syncDirty = false;
     }
     syncLast = Date.now(); syncNote = "";
     store.set("reedly.syncAt", syncLast);
+    photoWork();
     return changed;
   } catch (e) { syncNote = e.message; throw e; }
   finally { syncBusy = false; if (els.sheet.classList.contains("open")) drawList(); }
 }
 const syncQuiet = first => syncNow(first).catch(() => {});
+
+// ---- Saved photos in sync: each picture goes once to the helper's photo storage (Cloudflare R2), and other phones fetch what they're missing ----
+let photoUp = store.get("reedly.photoUp", {});        // photo -> size already stored online
+let photoNeed = [], photoBusy = false, photoNote = "", photoErr = 0, photoRemote = new Map();
+const photoSyncOn = () => store.get("reedly.photoSync", true) && photoErr < 5;
+const photoUrl = k => helper.replace(/\/+$/, "") + "/photo/" + syncId + "/" + encodeURIComponent(k);
+PH.onchange = () => { if (!syncId) return; syncDirty = true; clearTimeout(syncT); syncT = setTimeout(() => syncNow(), 5000); };
+async function mergePhotos(r) {
+  if (!r.saved || !photoSyncOn()) return false;
+  let changed = false;
+  const gone = { ...PH.gone }; for (const [k, t] of Object.entries(r.photoGone || {})) gone[k] = Math.max(gone[k] || 0, t);
+  PH.gone = gone; localStorage.setItem("reedly.photoGone", JSON.stringify(gone));
+  const mine = new Map((await idb("readonly", st => st.getAll())).map(x => [x.k, x]));
+  for (const [k, x] of mine) if ((gone[k] || 0) > (x.m || x.at || 0)) { await idb("readwrite", st => st.delete(k), true); mine.delete(k); changed = true; }
+  photoRemote = new Map(); photoNeed = [];
+  for (const x of r.saved) {
+    if ((gone[x.k] || 0) > (x.m || x.at || 0)) continue;
+    photoRemote.set(x.k, x);
+    const o = mine.get(x.k);
+    if (!o || (x.size && o.blob?.size !== x.size && (x.m || 0) > (o.m || 0))) photoNeed.push(x);
+    else if ((x.m || 0) > (o.m || 0)) { const { size, ...meta } = x; await idb("readwrite", st => st.put({ ...meta, blob: o.blob }), true); changed = true; }
+  }
+  return changed;
+}
+// Upload this phone's photos that aren't online yet, download the ones it lacks, and clear deleted ones. Runs in the background, a few at a time.
+async function photoWork() {
+  if (photoBusy || !syncId || !photoSyncOn()) return;
+  photoBusy = true;
+  try {
+    const all = await idb("readonly", st => st.getAll());
+    const ups = all.filter(x => x.blob && photoUp[x.k] !== x.blob.size);
+    const dels = Object.keys(PH.gone).filter(k => k in photoUp);
+    let done = 0, total = ups.length + photoNeed.length + dels.length, changedHere = 0;
+    const say = () => { photoNote = total ? "Photos: " + done + " of " + total + " synced" : ""; if (els.sheet.classList.contains("open")) drawList(); };
+    const jobs = [
+      ...dels.map(k => async () => { const q = await fetchT(photoUrl(k), { method: "DELETE" }); if (q.ok || q.status === 404) { delete photoUp[k]; } }),
+      ...ups.map(x => async () => {
+        const q = await fetchT(photoUrl(x.k), { method: "PUT", body: x.blob, headers: { "Content-Type": x.blob.type || "image/jpeg" } });
+        if (!q.ok) { let e = ""; try { e = (await q.json()).error; } catch {} throw new Error(e || "upload status " + q.status); }
+        photoUp[x.k] = x.blob.size;
+      }),
+      ...photoNeed.map(x => async () => {
+        const q = await fetchT(photoUrl(x.k));
+        if (q.status === 404) return;   // the other phone hasn't uploaded it yet
+        if (!q.ok) throw new Error("download status " + q.status);
+        const blob = await q.blob(), { size, ...meta } = x;
+        await idb("readwrite", st => st.put({ ...meta, blob }), true);
+        photoUp[x.k] = blob.size; changedHere++;
+      }),
+    ];
+    photoNeed = [];
+    say();
+    let i = 0;
+    const worker = async () => {
+      while (i < jobs.length) {
+        const job = jobs[i++];
+        try { await job(); photoErr = 0; } catch (e) { photoErr++; photoNote = "Photos: " + e.message; if (/isn't set up/.test(e.message)) { photoErr = 99; break; } }
+        done++; if (done % 10 === 0 || done === total) { localStorage.setItem("reedly.photoUp", JSON.stringify(photoUp)); say(); }
+        if (changedHere && changedHere % 24 === 0 && view === "saved") drawSavedView(true);
+      }
+    };
+    await Promise.all([worker(), worker(), worker()]);
+    localStorage.setItem("reedly.photoUp", JSON.stringify(photoUp));
+    if (changedHere && view === "saved") drawSavedView(true);
+    if (photoErr < 5 && photoNote.startsWith("Photos: ") && /of/.test(photoNote)) photoNote = "";
+    if (ups.length && photoErr < 5) { syncDirty = true; clearTimeout(syncT); syncT = setTimeout(() => syncNow(), 3000); }   // tell other phones the new photos are there
+  } finally { photoBusy = false; if (els.sheet.classList.contains("open")) drawList(); }
+}
 const newSyncId = () => { const a = crypto.getRandomValues(new Uint8Array(24)), c = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789"; return [...a].map(x => c[x % c.length]).join(""); };
 const syncLink = () => location.origin + location.pathname.replace(/index\.html$/, "") + "#sync=" + syncId;
 async function joinSync(id) {
@@ -1339,7 +1424,7 @@ function syncRows(head, row) {
   els.list.append(head("Sync your phones"));
   const st = document.createElement("p"); st.className = "syncnote";
   if (!syncId) {
-    st.textContent = "Keep the same hearts, boards and sources on all your phones. Saved photos stay on each phone.";
+    st.textContent = "Keep the same hearts, boards, sources and saved photos on all your phones.";
     els.list.append(st, row("Turn on sync", "Turn on", async () => {
       syncId = newSyncId(); store.set("reedly.syncId", syncId); syncDirty = true; drawList();
       try { await syncNow(true); toast("Sync is on. Now link your other phone"); } catch (e) { toast("Sync failed: " + e.message); }
@@ -1352,7 +1437,8 @@ function syncRows(head, row) {
     return;
   }
   const ago = t => { const m = Math.round((Date.now() - t) / 60000); return m < 1 ? "just now" : m < 60 ? m + " min ago" : Math.round(m / 60) + " h ago"; };
-  st.textContent = syncNote ? "Last try failed: " + syncNote : syncBusy ? "Syncing…" : "On. Last synced " + ago(store.get("reedly.syncAt", Date.now())) + ".";
+  st.textContent = (syncNote ? "Last try failed: " + syncNote : syncBusy ? "Syncing…" : "On. Last synced " + ago(store.get("reedly.syncAt", Date.now())) + ".")
+    + (photoErr >= 99 ? " Saved photos don't sync yet: the photo storage isn't set up in Cloudflare." : photoNote ? " " + photoNote + "." : store.get("reedly.photoSync", true) ? " Saved photos sync too." : "");
   els.list.append(st);
   els.list.append(row("Link another phone", "Share link", async () => {
     const url = syncLink();

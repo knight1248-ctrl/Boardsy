@@ -8,7 +8,7 @@ In Chrome or Safari, use *Add to Home Screen* to install it like an app. Free, n
 ## What it can do
 
 - **A feed of pictures, not reading.** One photo at a time from Tumblr, Are.na, Bluesky and Wikimedia. You never see the same photo twice, and reposts of the same picture are skipped.
-- **Sync your phones.** Turn on sync in the Blogs sheet, then open the link on your other phones: hearts, boards, sources and seen photos stay the same everywhere. Saved photos stay on each phone.
+- **Sync your phones.** Turn on sync in the Blogs sheet, then open the link on your other phones: hearts, boards, sources, seen photos and saved photos stay the same everywhere.
 - **Add any source.** The Test tab tries a Tumblr blog, subreddit, Pinterest board, Flickr page, RSS feed or web page and previews its photos before you add it. Links go through Reedly's small free helper ([setup](helper/README.md)).
 - **Your own picks.** Choose your interests when you start: cars, F1, architecture, interiors, fashion, watches, travel, food, tech and more. Add or remove blogs any time.
 - **It learns your taste.** Double-tap a photo to heart it. It goes to Favorites, and Reedly brings more like it right away.

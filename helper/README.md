@@ -23,6 +23,11 @@ Sync keeps each person's hearts, boards and sources in Cloudflare KV, which is f
 2. Open the helper (**Workers & Pages → reedly-helper**) and go to **Settings → Bindings → Add → KV namespace**.
 3. Set the variable name to `SYNC` (in capitals), pick `reedly-sync`, and save or deploy.
 
+For saved photos, also add photo storage (Cloudflare R2, free up to 10 GB):
+
+4. Go to **Storage & Databases → R2 → Create bucket**, and name it `reedly-photos`. Cloudflare may ask for a payment method the first time.
+5. In the helper's **Settings → Bindings → Add → R2 bucket**, set the variable name to `PHOTOS` and pick `reedly-photos`.
+
 Each set of phones gets a long random sync code, and only phones that were given the code can read or change that copy.
 
 To make the helper built in for everyone, put its address in `HELPER_DEFAULT` in `index.html`.

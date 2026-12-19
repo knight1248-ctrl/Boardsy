@@ -16,7 +16,7 @@ export default {
     const origin = request.headers.get("Origin") || "";
     const cors = {
       "Access-Control-Allow-Origin": ALLOWED_ORIGINS.includes(origin) ? origin : ALLOWED_ORIGINS[0],
-      "Access-Control-Allow-Methods": "GET, PUT, OPTIONS",
+      "Access-Control-Allow-Methods": "GET, PUT, DELETE, OPTIONS",
       "Access-Control-Allow-Headers": "Content-Type",
       "Vary": "Origin",
     };
@@ -25,6 +25,8 @@ export default {
 
     const sync = new URL(request.url).pathname.match(/^\/sync\/([A-Za-z0-9]{24,64})$/);
     if (sync) return syncStore(request, env, sync[1], cors);
+    const photo = new URL(request.url).pathname.match(/^\/photo\/([A-Za-z0-9]{24,64})\/([A-Za-z0-9_.-]{1,100})$/);
+    if (photo) return photoStore(request, env, photo[1], photo[2], cors);
 
     const q = new URL(request.url).searchParams;
     let target;
@@ -66,10 +68,31 @@ async function syncStore(request, env, id, cors) {
   }
   if (request.method === "PUT") {
     const body = await request.arrayBuffer();
-    if (body.byteLength > 5e6) return json({ error: "Too much to sync." }, 413, cors);
+    if (body.byteLength > 20e6) return json({ error: "Too much to sync." }, 413, cors);
     await env.SYNC.put(key, body);
     return json({ ok: true }, 200, cors);
   }
+  return json({ error: "Not allowed." }, 405, cors);
+}
+
+// ---- Saved photos: one picture per saved photo, kept in Cloudflare R2 under the sync code ----
+async function photoStore(request, env, id, k, cors) {
+  if (!env.PHOTOS) return json({ error: "Photo storage isn't set up in Cloudflare yet (add the PHOTOS storage to the helper)." }, 501, cors);
+  const key = "p/" + id + "/" + k;
+  if (request.method === "GET") {
+    const o = await env.PHOTOS.get(key);
+    if (!o) return json({ error: "Not uploaded yet." }, 404, cors);
+    return new Response(o.body, { headers: { ...cors, "Content-Type": o.httpMetadata?.contentType || "image/jpeg", "Cache-Control": "private, max-age=86400" } });
+  }
+  if (request.method === "PUT") {
+    const type = request.headers.get("Content-Type") || "";
+    if (!/^image\/(jpeg|png|webp)$/.test(type)) return json({ error: "Only photos can be stored." }, 415, cors);
+    const body = await request.arrayBuffer();
+    if (body.byteLength > 10e6) return json({ error: "That photo is too big." }, 413, cors);
+    await env.PHOTOS.put(key, body, { httpMetadata: { contentType: type } });
+    return json({ ok: true }, 200, cors);
+  }
+  if (request.method === "DELETE") { await env.PHOTOS.delete(key); return json({ ok: true }, 200, cors); }
   return json({ error: "Not allowed." }, 405, cors);
 }
 
