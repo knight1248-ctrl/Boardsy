@@ -74,7 +74,7 @@ async function pinterest(u) {
   if (/\/pin\//.test(path)) return page(u);
   const parts = path.split("/").filter(Boolean);
   const feed = "https://www.pinterest.com/" + parts.slice(0, 2).join("/") + (parts.length >= 2 ? ".rss" : "/feed.rss");
-  return rss(await (await get(feed)).text(), "Pinterest · " + parts.slice(0, 2).join("/"), x => x.replace(/\/\d+x\//, "/736x/").replace(/\/236x\//, "/736x/"));
+  return rss(await head(await get(feed)), "Pinterest · " + parts.slice(0, 2).join("/"), x => x.replace(/\/\d+x\//, "/736x/").replace(/\/236x\//, "/736x/"));
 }
 
 // ---- Flickr: a user's or group's public photos, through Flickr's public feed ----
@@ -86,17 +86,17 @@ async function flickr(u) {
   if (!/@N\d+$/.test(id)) {   // a vanity name: the page itself carries the numeric id
     const html = await (await get(u.href)).text(); const n = html.match(/"nsid":"([0-9]+@N[0-9]+)"/); if (n) id = n[1];
   }
-  return rss(await (await get(feedUrl + encodeURIComponent(id))).text(), "Flickr · " + m[2], x => x.replace(/_[mstnqz]\.jpg$/, "_b.jpg"));
+  return rss(await head(await get(feedUrl + encodeURIComponent(id))), "Flickr · " + m[2], x => x.replace(/_[mstnqz]\.jpg$/, "_b.jpg"));
 }
 
 // ---- Any page: an RSS/Atom feed, or the photos on a web page ----
 async function page(u) {
-  const r = await get(u.href), type = r.headers.get("content-type") || "", text = await r.text();
+  const r = await get(u.href), type = r.headers.get("content-type") || "", text = await head(r);
   if (/xml|rss|atom/.test(type) || /^\s*<\?xml|<rss[\s>]|<feed[\s>]/i.test(text.slice(0, 500))) return rss(text, u.hostname);
   const items = [], title = (text.match(/<title[^>]*>([^<]{1,120})/i) || [])[1] || u.hostname;
   // a page that points to its own feed: use that, it lists far more photos
   const feed = text.match(/<link[^>]+type=["']application\/(rss|atom)\+xml["'][^>]*href=["']([^"']+)["']/i);
-  if (feed) { try { const f = await rss(await (await get(new URL(feed[2], u).href)).text(), title.trim()); if (f.items.length >= 3) return f; } catch {} }
+  if (feed) { try { const f = await rss(await head(await get(new URL(feed[2], u).href)), title.trim()); if (f.items.length >= 3) return f; } catch {} }
   for (const m of text.matchAll(/<meta[^>]+(?:property|name)=["'](?:og:image|twitter:image)["'][^>]*content=["']([^"']+)["']/gi)) items.push({ img: abs(m[1], u), link: u.href });
   for (const m of text.matchAll(/<img\b[^>]*>/gi)) {
     const tag = m[0];
@@ -125,6 +125,13 @@ function rss(xml, title, fix = x => x) {
   return { title: name ? decode(name).trim() : title, items };
 }
 
+// Read only the start of a page: huge feeds (Gear Patrol is 3 MB) would use up the free plan's time limit, and the newest photos come first anyway.
+async function head(r, max = 300000) {
+  const reader = r.body.getReader(), dec = new TextDecoder(); let out = "";
+  while (out.length < max) { const { done, value } = await reader.read(); if (done) break; out += dec.decode(value, { stream: true }); }
+  reader.cancel().catch(() => {});
+  return out.slice(0, max);
+}
 async function get(url) {
   const r = await fetch(url, { headers: { "User-Agent": UA, "Accept": "text/html,application/xhtml+xml,application/xml,application/json;q=0.9,*/*;q=0.8" }, redirect: "follow", cf: { cacheTtl: 600 } });
   if (!r.ok) throw new Error("the site answered " + r.status);
