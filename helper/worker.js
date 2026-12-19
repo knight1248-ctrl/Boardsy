@@ -16,11 +16,15 @@ export default {
     const origin = request.headers.get("Origin") || "";
     const cors = {
       "Access-Control-Allow-Origin": ALLOWED_ORIGINS.includes(origin) ? origin : ALLOWED_ORIGINS[0],
-      "Access-Control-Allow-Methods": "GET, OPTIONS",
+      "Access-Control-Allow-Methods": "GET, PUT, OPTIONS",
+      "Access-Control-Allow-Headers": "Content-Type",
       "Vary": "Origin",
     };
     if (request.method === "OPTIONS") return new Response(null, { headers: cors });
     if (!ALLOWED_ORIGINS.includes(origin)) return json({ error: "This helper only works for Reedly." }, 403, cors);
+
+    const sync = new URL(request.url).pathname.match(/^\/sync\/([A-Za-z0-9]{24,64})$/);
+    if (sync) return syncStore(request, env, sync[1], cors);
 
     const q = new URL(request.url).searchParams;
     let target;
@@ -49,6 +53,25 @@ export default {
     return res;
   },
 };
+
+// ---- Sync: one private copy of a person's hearts, boards and sources per sync code, kept in Cloudflare KV ----
+// The sync code is long and random, so only phones that were given it can read or change that copy.
+async function syncStore(request, env, id, cors) {
+  if (!env.SYNC) return json({ error: "Sync isn't set up in Cloudflare yet (add the SYNC storage to the helper)." }, 501, cors);
+  const key = "s:" + id;
+  if (request.method === "GET") {
+    const v = await env.SYNC.get(key, "arrayBuffer");
+    if (!v) return json({ error: "Nothing synced yet." }, 404, cors);
+    return new Response(v, { headers: { ...cors, "Content-Type": "application/octet-stream", "Cache-Control": "no-store" } });
+  }
+  if (request.method === "PUT") {
+    const body = await request.arrayBuffer();
+    if (body.byteLength > 5e6) return json({ error: "Too much to sync." }, 413, cors);
+    await env.SYNC.put(key, body);
+    return json({ ok: true }, 200, cors);
+  }
+  return json({ error: "Not allowed." }, 405, cors);
+}
 
 // ---- Reddit: a subreddit or user, newest-hot photo posts ----
 async function reddit(u, after) {

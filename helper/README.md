@@ -15,4 +15,14 @@ A tiny Cloudflare Worker that lets Reedly pull photos from subreddits, Pinterest
 4. Copy the address it shows, which looks like `https://reedly-helper.yourname.workers.dev`.
 5. In Reedly, open the **Test** tab, paste the address into the helper box and press **Save**.
 
+## Sync storage (for syncing your phones)
+
+Sync keeps each person's hearts, boards and sources in Cloudflare KV, which is free up to 1 GB.
+
+1. In Cloudflare go to **Storage & Databases → KV → Create**, name it `reedly-sync`, and create it.
+2. Open the helper (**Workers & Pages → reedly-helper**) and go to **Settings → Bindings → Add → KV namespace**.
+3. Set the variable name to `SYNC` (in capitals), pick `reedly-sync`, and save or deploy.
+
+Each set of phones gets a long random sync code, and only phones that were given the code can read or change that copy.
+
 To make the helper built in for everyone, put its address in `HELPER_DEFAULT` in `index.html`.

@@ -256,6 +256,7 @@ html.night .tab[aria-pressed=true]{background:rgba(129,216,208,.16)}
 .tab.me svg{width:32px;height:32px;stroke:none}
 .tab.me[aria-pressed=true] svg{outline:2px solid currentColor;outline-offset:2px;border-radius:50%}
 .tab:focus-visible{outline:2px solid var(--barInk);outline-offset:-4px}
+.syncnote{margin:4px 0 6px;font-size:14px;opacity:.8;line-height:1.4}
 </style>
 </head>
 <body>
@@ -371,7 +372,7 @@ const DEFAULT_BLOGS = ["blogmoderne", "arrogant-elegant", "hellomybombshells", "
   "modence", "thestarandmoonandart", "kayabacot", "viciousclass", "lavishlawyer", "wearevanity", "luxur-man", "adornstudio",
   "thelavishsociety", "superior-luxxxury", "cknd", "azearr", "nxstyle"];
 const store = { get(k, d) { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch { return d; } },
-  set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} } };
+  set(k, v) { let prev = null; if (store.onset && k === "reedly.hearts") prev = store.get(k, []); try { localStorage.setItem(k, JSON.stringify(v)); } catch {} store.onset?.(k, prev, v); }, onset: null };
 // Blogs being tried out live in the Test tab, not in the feed, until you add them.
 let trial = store.get("reedly.trial", null);
 if (!trial) {
@@ -527,7 +528,7 @@ let arena = store.get("reedly.arena3", { at: 0, boards: [] });
 let useArena = store.get("reedly.useArena", true);
 let useMore = store.get("reedly.useMore", true);
 let arenaHidden = store.get("reedly.arenaHidden", []);
-const fetchT = (url, ms = 12000) => { const c = new AbortController(), t = setTimeout(() => c.abort(), ms); return fetch(url, { signal: c.signal }).finally(() => clearTimeout(t)); };
+const fetchT = (url, ms = 12000) => { const opts = typeof ms === "object" ? ms : {}; if (typeof ms === "object") ms = 20000; const c = new AbortController(), t = setTimeout(() => c.abort(), ms); return fetch(url, { ...opts, signal: c.signal }).finally(() => clearTimeout(t)); };
 async function arenaBoards() {
   const keep = bs => bs.filter(b => !arenaHidden.includes(b.slug));
   if (arena.boards.length && Date.now() - arena.at < 7 * 864e5) return keep(arena.boards);
@@ -1010,6 +1011,7 @@ function drawList() {
   const mb = document.createElement("button"); mb.textContent = useMore ? "On" : "Off"; mb.setAttribute("aria-pressed", useMore);
   mb.onclick = () => { useMore = !useMore; store.set("reedly.useMore", useMore); drawList(); };
   m.append(ms, mb); els.list.append(m);
+  syncRows(head, row);
   if (links.length) {
     els.list.append(head("Your links (" + links.length + ")"));
     for (const l of links) els.list.append(row(l.name, "Remove", () => { links = links.filter(x => x.url !== l.url); store.set("reedly.links", links); drawList(); }));
@@ -1224,6 +1226,152 @@ document.getElementById("restoreFile").onchange = async e => {
   try { const n = await restoreBackup(f); info.textContent = "Restored, with " + n + " hearts. Reloading…"; setTimeout(() => location.reload(), 1200); }
   catch (err) { info.textContent = err.message.startsWith("That") ? err.message : "Couldn't read that file: " + err.message; }
 };
+
+// ---- Sync: the same hearts, boards and sources on every phone, kept in Reedly's helper on Cloudflare ----
+// Each phone keeps a time for every setting it changes; when two phones differ, the newer change wins.
+// Hearts are matched one by one, and a removed heart is remembered, so it doesn't come back from the other phone.
+const SYNC_KEYS = ["reedly.boards", "reedly.blogs", "reedly.links", "reedly.found2", "reedly.blocked", "reedly.interests", "reedly.arenaQ", "reedly.allowArt",
+  "reedly.arenaHidden", "reedly.love", "reedly.likedTags", "reedly.cats", "reedly.trial", "reedly.discover", "reedly.hearts", "reedly.seen"];
+let syncId = store.get("reedly.syncId", null), syncMod = store.get("reedly.syncMod", {}), syncGone = store.get("reedly.syncGone", {});
+let syncApplying = false, syncT = 0, syncBusy = false, syncLast = 0, syncDirty = false, syncNote = "";
+const syncUrl = () => helper.replace(/\/+$/, "") + "/sync/" + syncId;
+store.onset = (k, prev, v) => {
+  if (syncApplying || !SYNC_KEYS.includes(k)) return;
+  const now = Date.now();
+  if (k === "reedly.hearts") {   // note removed hearts, and stamp hearts whose boards changed
+    const old = new Map((prev || []).map(h => [h.k, JSON.stringify({ ...h, m: 0 })])), still = new Set();
+    for (const h of v || []) { still.add(h.k); const o = old.get(h.k); if (o && o !== JSON.stringify({ ...h, m: 0 })) h.m = now; }
+    for (const key of old.keys()) if (!still.has(key)) syncGone[key] = now;
+    try { localStorage.setItem(k, JSON.stringify(v)); } catch {}
+    localStorage.setItem("reedly.syncGone", JSON.stringify(syncGone));
+  }
+  syncMod[k] = now; localStorage.setItem("reedly.syncMod", JSON.stringify(syncMod));
+  if (!syncId) return;
+  syncDirty = true;
+  if (k !== "reedly.seen") { clearTimeout(syncT); syncT = setTimeout(() => syncNow(), 5000); }   // photos seen go along later, to stay inside the free plan
+};
+function snapshot() {
+  const data = {}; for (const k of SYNC_KEYS) { const v = store.get(k, null); if (v !== null) data[k] = v; }
+  const cut = Date.now() - 90 * 864e5; for (const [k, t] of Object.entries(syncGone)) if (t < cut) delete syncGone[k];
+  return { v: 1, at: Date.now(), data, mod: syncMod, gone: syncGone };
+}
+// Combine another phone's copy into this one. Returns true when anything here changed.
+function mergeIn(r, first) {
+  const g = k => store.get(k, null), set = (k, v) => { if (JSON.stringify(g(k)) !== JSON.stringify(v)) { store.set(k, v); changed = true; } };
+  let changed = false; syncApplying = true;
+  try {
+    const gone = { ...syncGone }; for (const [k, t] of Object.entries(r.gone || {})) gone[k] = Math.max(gone[k] || 0, t);
+    const hs = new Map();
+    for (const h of [...(g("reedly.hearts") || []), ...(r.data["reedly.hearts"] || [])]) {
+      if ((gone[h.k] || 0) > (h.m || h.at || 0)) continue;
+      const o = hs.get(h.k);
+      if (!o) hs.set(h.k, h); else if (first && h.boards) o.boards = [...new Set([...(o.boards || []), ...h.boards])]; else if ((h.m || h.at || 0) > (o.m || o.at || 0)) hs.set(h.k, h);
+    }
+    set("reedly.hearts", [...hs.values()].sort((a, b) => b.at - a.at).slice(0, 3000));
+    syncGone = gone; localStorage.setItem("reedly.syncGone", JSON.stringify(gone));
+    const uni = (a, b) => [...new Set([...(a || []), ...(b || [])])], max = (a, b) => { const o = { ...(a || {}) }; for (const [k, v] of Object.entries(b || {})) o[k] = Math.max(o[k] || 0, v); return o; };
+    set("reedly.seen", uni(g("reedly.seen"), r.data["reedly.seen"]).slice(-40000));
+    for (const k of ["reedly.love", "reedly.likedTags"]) set(k, max(g(k), r.data[k]));
+    for (const k of SYNC_KEYS) {
+      if (["reedly.hearts", "reedly.seen", "reedly.love", "reedly.likedTags"].includes(k) || !(k in r.data)) continue;
+      if (first && Array.isArray(r.data[k]) && k !== "reedly.blocked") {   // joining: keep both phones' lists
+        const blockedAll = uni(g("reedly.blocked"), r.data["reedly.blocked"]);
+        set(k, uni(k === "reedly.blogs" ? g(k) ?? DEFAULT_BLOGS : g(k), r.data[k]).filter(x => typeof x !== "string" || !["reedly.blogs", "reedly.found2"].includes(k) || !blockedAll.includes(x)));
+        if (k === "reedly.links") set(k, [...new Map(g(k).map(l => [l.url, l])).values()]);
+        syncMod[k] = Date.now();   // the combined list is the newest version, so it spreads back to the other phone
+      } else if (first && k === "reedly.blocked") { set(k, uni(g(k), r.data[k])); syncMod[k] = Date.now(); }
+      else if ((r.mod?.[k] || 0) > (syncMod[k] || 0)) { set(k, r.data[k]); syncMod[k] = r.mod[k]; }
+    }
+    localStorage.setItem("reedly.syncMod", JSON.stringify(syncMod));
+  } finally { syncApplying = false; }
+  return changed;
+}
+// Bring the in-memory copies up to date after a merge, so the open screens show it.
+function reloadState() {
+  hearts = store.get("reedly.hearts", []); heartSet.clear(); for (const h of hearts) heartSet.add(h.k);
+  love = store.get("reedly.love", {}); likedTags = store.get("reedly.likedTags", {});
+  blogs = store.get("reedly.blogs", DEFAULT_BLOGS); found = store.get("reedly.found2", []); blocked = store.get("reedly.blocked", []);
+  links = store.get("reedly.links", []); boardsList = store.get("reedly.boards", []); cats = store.get("reedly.cats", cats);
+  trial = store.get("reedly.trial", []); discover = store.get("reedly.discover", true);
+  viewed = store.get("reedly.seen", []); for (const k of viewed) viewedSet.add(k);
+  if (view === "favs") drawFavs(); if (view === "test") drawTest();
+  if (els.sheet.classList.contains("open")) drawList();
+}
+async function pull() {
+  const r = await fetchT(syncUrl());
+  if (r.status === 404) return null;
+  if (!r.ok) { let e = ""; try { e = (await r.json()).error; } catch {} throw new Error(e || "status " + r.status); }
+  return JSON.parse(await gz(new Uint8Array(await r.arrayBuffer()), true));
+}
+async function syncNow(first) {
+  if (!syncId || !helper || syncBusy) return;
+  syncBusy = true; clearTimeout(syncT);
+  try {
+    const remote = await pull();
+    const changed = remote ? mergeIn(remote, first) : false;
+    if (changed && !first) { reloadState(); toast("Synced from your other phone"); }
+    if (syncDirty || first || !remote || changed) {
+      const body = await gz(JSON.stringify(snapshot()));
+      const r = await fetchT(syncUrl(), { method: "PUT", body, headers: { "Content-Type": "application/octet-stream" } });
+      if (!r.ok) { let e = ""; try { e = (await r.json()).error; } catch {} throw new Error(e || "status " + r.status); }
+      syncDirty = false;
+    }
+    syncLast = Date.now(); syncNote = "";
+    store.set("reedly.syncAt", syncLast);
+    return changed;
+  } catch (e) { syncNote = e.message; throw e; }
+  finally { syncBusy = false; if (els.sheet.classList.contains("open")) drawList(); }
+}
+const syncQuiet = first => syncNow(first).catch(() => {});
+const newSyncId = () => { const a = crypto.getRandomValues(new Uint8Array(24)), c = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789"; return [...a].map(x => c[x % c.length]).join(""); };
+const syncLink = () => location.origin + location.pathname.replace(/index\.html$/, "") + "#sync=" + syncId;
+async function joinSync(id) {
+  syncId = id; store.set("reedly.syncId", id);
+  await syncNow(true); reloadState(); startFeed();
+}
+document.addEventListener("visibilitychange", () => {
+  if (!syncId) return;
+  if (document.visibilityState === "visible") { if (Date.now() - syncLast > 20000) syncQuiet(); }
+  else if (syncDirty && Date.now() - syncLast > 30000) syncQuiet();
+});
+setInterval(() => { if (syncId && syncDirty && document.visibilityState === "visible" && Date.now() - syncLast > 120000) syncQuiet(); }, 30000);
+function syncRows(head, row) {
+  els.list.append(head("Sync your phones"));
+  const st = document.createElement("p"); st.className = "syncnote";
+  if (!syncId) {
+    st.textContent = "Keep the same hearts, boards and sources on all your phones. Saved photos stay on each phone.";
+    els.list.append(st, row("Turn on sync", "Turn on", async () => {
+      syncId = newSyncId(); store.set("reedly.syncId", syncId); syncDirty = true; drawList();
+      try { await syncNow(true); toast("Sync is on. Now link your other phone"); } catch (e) { toast("Sync failed: " + e.message); }
+    }));
+    els.list.append(row("Already on another phone? Paste its link", "Paste", async () => {
+      const v = (prompt("Paste the sync link from your other phone") || "").trim(), m = v.match(/(?:sync=)?([A-Za-z0-9]{24,64})\s*$/);
+      if (!m) { if (v) toast("That isn't a sync link"); return; }
+      try { await joinSync(m[1]); toast("Linked. Everything from your other phone is here"); } catch (e) { toast("Couldn't link: " + e.message); }
+    }));
+    return;
+  }
+  const ago = t => { const m = Math.round((Date.now() - t) / 60000); return m < 1 ? "just now" : m < 60 ? m + " min ago" : Math.round(m / 60) + " h ago"; };
+  st.textContent = syncNote ? "Last try failed: " + syncNote : syncBusy ? "Syncing…" : "On. Last synced " + ago(store.get("reedly.syncAt", Date.now())) + ".";
+  els.list.append(st);
+  els.list.append(row("Link another phone", "Share link", async () => {
+    const url = syncLink();
+    try { if (navigator.share) { await navigator.share({ title: "Reedly sync", text: "Open this on your other phone to link Reedly", url }); return; } } catch (e) { if (e.name === "AbortError") return; }
+    try { await navigator.clipboard.writeText(url); toast("Link copied. Open it on your other phone"); } catch { prompt("Copy this link and open it on your other phone", url); }
+  }));
+  els.list.append(row("Sync now", "Sync", () => syncNow().then(() => toast("Synced")).catch(e => toast("Sync failed: " + e.message))));
+  els.list.append(row("Stop syncing this phone", "Stop", () => { if (!confirm("Stop syncing this phone? Everything stays here, it just won't update from your other phones.")) return; syncId = null; localStorage.removeItem("reedly.syncId"); drawList(); }));
+}
+{ // opened from a sync link
+  const m = location.hash.match(/sync=([A-Za-z0-9]{24,64})/);
+  if (m) {
+    history.replaceState(null, "", location.pathname + location.search);
+    if (m[1] !== syncId) setTimeout(() => {
+      if (!confirm("Link this phone to your other phone? Hearts, boards and sources from both get combined, and stay the same from now on.")) return;
+      joinSync(m[1]).then(() => toast("Linked. Everything from your other phone is here")).catch(e => toast("Couldn't link: " + e.message));
+    }, 600);
+  } else if (syncId) setTimeout(() => syncQuiet(), 1500);
+}
 
 // ---- Saved tab: every photo cut from your screenshots, and a test that shows how a screenshot gets cut ----
 const svUrls = [];
