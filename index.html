@@ -146,6 +146,19 @@ body.full .slide{padding-top:calc(env(safe-area-inset-top) + 6px)}
 .labrow span{flex:1}
 #labAll:disabled{opacity:.6}
 .labrow button{height:40px;padding:0 16px;border-radius:20px;background:var(--tif);color:var(--onTif);font-weight:800}
+#testView{position:fixed;inset:0;z-index:4;overflow-y:auto;background:var(--bg);padding:calc(env(safe-area-inset-top) + var(--bar) + 12px) max(10px,env(safe-area-inset-right)) calc(env(safe-area-inset-bottom) + var(--nav) + 24px) max(10px,env(safe-area-inset-left))}
+#testView[hidden]{display:none}
+.tnote{color:var(--soft);font-size:14px;margin:0 6px 12px}
+.tform{display:flex;gap:8px;margin:0 6px 16px}.tform input{flex:1;min-width:0;height:46px;border-radius:23px;border:none;padding:0 18px;background:#1f2830;color:#fff;font-size:16px}
+.tform button{height:46px;padding:0 20px;border-radius:23px;background:var(--tif);color:var(--onTif);font-weight:800}
+.tcard{background:#232d36;border-radius:16px;padding:12px;margin:0 6px 12px}
+.thead{display:flex;align-items:center;gap:10px}.thead b{flex:1;font-size:16px;overflow:hidden;text-overflow:ellipsis}
+.tdot{width:10px;height:10px;border-radius:50%;flex:none;background:#f2c94c}.tdot.ok{background:#4ade80}.tdot.bad{background:#f87171}
+.tmsg{color:var(--soft);font-size:13px;margin:6px 0 10px}
+.tstrip{display:grid;grid-template-columns:repeat(4,1fr);gap:4px;margin-bottom:10px}.tstrip:empty{display:none}
+.tstrip button{aspect-ratio:3/4;border-radius:8px;overflow:hidden;padding:0;background:#111}.tstrip img{width:100%;height:100%;object-fit:cover;display:block}
+.tacts{display:flex;gap:8px}.tacts button{flex:1;height:40px;border-radius:20px;background:#2f3b46;font-weight:700;font-size:14px}
+.tacts .tadd{background:var(--tif);color:var(--onTif)}.tacts button:disabled{opacity:.5}
 #svSharpRow[hidden],#svCheck[hidden],#savedView[hidden]{display:none}
 #svCanvas{width:100%;height:auto;display:block;border-radius:10px;margin-bottom:10px}
 .svlegend{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:12px;color:var(--soft);margin:0 6px 10px}
@@ -280,6 +293,12 @@ html.night .tab[aria-pressed=true]{background:rgba(129,216,208,.16)}
   </div>
   <div class="pfoot"><button id="aboutGo">Start scrolling</button></div>
 </section>
+<section id="testView" hidden aria-label="Test sources">
+  <div class="svhead"><h2>Test sources</h2></div>
+  <p class="tnote">Try a Tumblr blog here before it goes into your feed. Reedly checks whether Tumblr lets it in and shows a few of its photos.</p>
+  <form id="testForm" class="tform"><input id="testName" placeholder="Blog name, like jackie-em" autocapitalize="off" autocomplete="off" spellcheck="false"><button>Test</button></form>
+  <div id="testList"></div>
+</section>
 <section id="savedView" hidden aria-label="Saved photos">
   <div class="svhead"><h2 id="svTitle">Saved</h2>
     <button class="svic" id="svAddBtn" aria-label="Add photos"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button>
@@ -315,6 +334,7 @@ html.night .tab[aria-pressed=true]{background:rgba(129,216,208,.16)}
 <nav id="tabs" aria-label="Reedly">
   <button class="tab" id="home" aria-label="Home" aria-pressed="true"><svg viewBox="0 0 24 24"><path d="M4 10.5 12 4l8 6.5V20a1 1 0 0 1-1 1h-4.5v-6h-5v6H5a1 1 0 0 1-1-1z"/></svg></button>
   <button class="tab" id="savedBtn" aria-label="Saved photos" aria-pressed="false"><svg viewBox="0 0 24 24"><rect x="3.5" y="4.5" width="17" height="15" rx="3"/><circle cx="9" cy="10" r="1.8"/><path d="m4 17 5-4.5 4 3.5 3-2.5 4 3.5"/></svg></button>
+  <button class="tab" id="testBtn" aria-label="Test sources" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M9 3h6M10 3v6L4.5 18.5A1.7 1.7 0 0 0 6 21h12a1.7 1.7 0 0 0 1.5-2.5L14 9V3M7 15h10"/></svg></button>
   <button class="tab" id="statusBtn" aria-label="Status" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M3 12h4l3-8 4 16 3-8h4"/></svg></button>
   <button class="tab me" id="manage" aria-label="Blogs" aria-pressed="false"><svg class="crest" viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="32" r="32" fill="#0B3B38"/><circle cx="32" cy="32" r="26" fill="none" stroke="#E6C88A" stroke-width="1.6"/><circle cx="32" cy="32" r="23" fill="none" stroke="#81D8D0" stroke-width="0.9"/><text x="32" y="32" dy="0.35em" text-anchor="middle" font-family="Georgia,'Times New Roman',FreeSerif,serif" font-size="34" fill="#81D8D0">R</text></svg></button>
 </nav>
@@ -343,19 +363,26 @@ window.onerror = (m, src, line) => { if (/^Script error\.?$/i.test(String(m)) ||
 {
 // ---- Sources -------------------------------------------------------------
 // Your blogs. Reedly mixes all of them, plus similar blogs it finds through reblogs.
-const DEFAULT_BLOGS = ["captainwhitbyoz", "those-r-amazing", "blogmoderne", "arrogant-elegant", "hellomybombshells", "modelcoutureee", "luxoffux", "linxfilter", "subtleclassy", "overclassy", "automaniac-x", "envyavenue",
+const DEFAULT_BLOGS = ["blogmoderne", "arrogant-elegant", "hellomybombshells", "modelcoutureee", "luxoffux", "linxfilter", "subtleclassy", "overclassy", "automaniac-x", "envyavenue",
   "miamlsunshine", "livesunique", "thesixthduke", "gorgeousfemininity", "cityrulers", "onlythesexiestgirls", "europian",
   "modedamour", "out-andabout", "formlab", "florial", "ocea", "luxware", "lustingupon", "glowust", "chanelrohses", "noirvogue",
   "modence", "thestarandmoonandart", "kayabacot", "viciousclass", "lavishlawyer", "wearevanity", "luxur-man", "adornstudio",
   "thelavishsociety", "superior-luxxxury", "cknd", "azearr", "nxstyle"];
 const store = { get(k, d) { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch { return d; } },
   set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} } };
+// Blogs being tried out live in the Test tab, not in the feed, until you add them.
+let trial = store.get("reedly.trial", null);
+if (!trial) {
+  trial = ["captainwhitbyoz", "those-r-amazing", "jackie-em"];
+  const b0 = store.get("reedly.blogs", null); if (b0) store.set("reedly.blogs", b0.filter(b => !trial.includes(b)));
+  store.set("reedly.trial", trial);
+}
 // A phone that has never used Reedly picks its own interests first; yours already has a feed and skips that.
 const firstRun = !store.get("reedly.interests", null) && !store.get("reedly.seen", []).length && !store.get("reedly.hearts", []).length;
 const allowArt = store.get("reedly.allowArt", false);
 let blogs = store.get("reedly.blogs", DEFAULT_BLOGS);
 // Blogs added later reach phones that already have a saved list too (once; removing one later sticks).
-const ADDED = [["reedly.added1", ["blogmoderne", "arrogant-elegant", "hellomybombshells", "modelcoutureee"]], ["reedly.added2", ["captainwhitbyoz"]], ["reedly.added3", ["those-r-amazing"]]];
+const ADDED = [["reedly.added1", ["blogmoderne", "arrogant-elegant", "hellomybombshells", "modelcoutureee"]]];
 for (const [flag, list] of ADDED) if (!store.get(flag, false)) {
   const gone = new Set(store.get("reedly.blocked", []));
   blogs = [...list.filter(b => !blogs.includes(b) && !gone.has(b)), ...blogs];
@@ -917,6 +944,8 @@ function drawStatus() {
 // Views: the photos, Favorites, Status. Home goes back to the photos.
 let view = "feed";
 function showView(v) {
+  document.getElementById("testView").hidden = v !== "test"; document.getElementById("testBtn").setAttribute("aria-pressed", v === "test");
+  if (v === "test") drawTest();
   view = v; els.status.hidden = v !== "status"; els.favView.hidden = v !== "favs"; document.getElementById("savedView").hidden = v !== "saved";
   document.getElementById("savedBtn").setAttribute("aria-pressed", v === "saved");
   if (v === "saved") aiBackStatus();
@@ -1590,6 +1619,50 @@ document.getElementById("svMoreBtn").onclick = async () => {
     [(document.getElementById("svParts").hidden ? "Save to device" : "Hide save panel") + where, "svOut"],
     ["Delete all saved photos", "svWipe", "danger"]]);
 };
+
+// ---- Test tab: try a blog before it joins the feed ----
+const testRes = new Map();   // blog -> { state, msg, photos }
+async function testBlog(b) {
+  testRes.set(b, { state: "busy", msg: "Checking…", photos: [] }); drawTest();
+  try {
+    const d = await tumblr(b, 0);
+    const posts = d.posts || [], total = +d["posts-total"] || posts.length, photos = []; let adult = 0, drawn = 0;
+    for (const p of posts) { const t = textOf(p); if (NO.test(t)) { adult++; continue; } if (ART.test(t)) { drawn++; continue; } for (const img of photosOf(p)) photos.push({ img, url: p["url-with-slug"] || p.url, blog: b, k: "t" + photos.length, tags: [], kind: "" }); }
+    const newest = posts[0]?.["unix-timestamp"] ? new Date(posts[0]["unix-timestamp"] * 1000).toLocaleDateString(undefined, { month: "short", year: "numeric" }) : "";
+    const notes = [total.toLocaleString() + " posts", newest && "newest " + newest, adult && adult + " of " + posts.length + " recent posts tagged adult (skipped)", drawn && drawn + " drawings (skipped)"].filter(Boolean).join(" · ");
+    testRes.set(b, photos.length ? { state: "ok", msg: "Works. " + notes, photos } : { state: "bad", msg: "Loads, but no photos Reedly can use. " + notes, photos });
+  } catch (e) {
+    testRes.set(b, { state: "bad", msg: "Tumblr won't let Reedly in. The blog is hidden from logged-out readers or flagged mature, so it can't go in the feed.", photos: [] });
+  }
+  drawTest();
+}
+function drawTest() {
+  const box = document.getElementById("testList"); box.innerHTML = "";
+  if (!trial.length) { box.innerHTML = '<p class="tnote">Nothing being tested. Type a blog name above.</p>'; return; }
+  for (const b of trial) {
+    const r = testRes.get(b) || { state: "wait", msg: "Not checked yet", photos: [] };
+    const c = document.createElement("div"); c.className = "tcard";
+    const h = document.createElement("div"); h.className = "thead"; h.innerHTML = '<span class="tdot"></span><b></b>'; h.querySelector("b").textContent = b; h.firstChild.classList.add(r.state === "ok" ? "ok" : r.state === "bad" ? "bad" : "x");
+    const m = document.createElement("div"); m.className = "tmsg"; m.textContent = r.msg;
+    const st = document.createElement("div"); st.className = "tstrip";
+    r.photos.slice(0, 8).forEach((it, i, arr) => { const t = document.createElement("button"), im = document.createElement("img"); im.src = it.img; im.loading = "lazy"; im.referrerPolicy = "no-referrer"; im.alt = "Photo from " + b; t.append(im); t.onclick = () => openViewer(it, null, arr, i, x => x); st.append(t); });
+    const a = document.createElement("div"); a.className = "tacts";
+    const add = document.createElement("button"); add.className = "tadd"; add.textContent = blogs.includes(b) ? "In your feed ✓" : "Add to feed"; add.disabled = r.state !== "ok" || blogs.includes(b);
+    add.onclick = () => { blogs = [b, ...blogs.filter(x => x !== b)]; blocked = blocked.filter(x => x !== b); store.set("reedly.blogs", blogs); store.set("reedly.blocked", blocked); trial = trial.filter(x => x !== b); store.set("reedly.trial", trial); toast(b + " added to your feed"); drawTest(); startFeed(); };
+    const again = document.createElement("button"); again.textContent = "Test again"; again.onclick = () => testBlog(b);
+    const rm = document.createElement("button"); rm.textContent = "Remove"; rm.onclick = () => { trial = trial.filter(x => x !== b); store.set("reedly.trial", trial); testRes.delete(b); drawTest(); };
+    a.append(add, again, rm); c.append(h, m, st, a); box.append(c);
+    if (!testRes.has(b)) testBlog(b);
+  }
+}
+document.getElementById("testForm").onsubmit = e => {
+  e.preventDefault();
+  const v = document.getElementById("testName").value.trim().toLowerCase().replace(/^https?:\/\//, "").replace(/^www\.tumblr\.com\//, "").replace(/^tumblr\.com\//, "").replace(/\.tumblr\.com.*$/, "").replace(/^@/, "").replace(/\/.*$/, "");
+  if (!/^[a-z0-9-]{1,32}$/.test(v)) { toast("Type just the blog name, like jackie-em"); return; }
+  if (!trial.includes(v)) { trial = [v, ...trial]; store.set("reedly.trial", trial); }
+  testRes.delete(v); document.getElementById("testName").value = ""; drawTest();
+};
+document.getElementById("testBtn").onclick = () => showView(view === "test" ? "feed" : "test");
 // ---- AI enhance is switched off. Photos it already changed can be put back from the screenshots. ----
 async function aiBackStatus() {
   let n = 0; try { n = (await idb("readonly", st => st.getAll())).filter(r => r.hd === 2).length; } catch {}
