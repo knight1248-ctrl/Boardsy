@@ -1118,7 +1118,7 @@ async function bskyFeeds() {
   return bsky.feeds;
 }
 // ---- Links: Reddit, Pinterest, Flickr, RSS feeds and web pages, read through Reedly's own helper on Cloudflare ----
-const HELPER_DEFAULT = "";
+const HELPER_DEFAULT = "https://reedly-helper.knight1248.workers.dev";
 let helper = store.get("reedly.helper", HELPER_DEFAULT) || HELPER_DEFAULT;
 let links = store.get("reedly.links", []);   // [{ url, name }]
 const linkKind = u => { const h = new URL(u).hostname.replace(/^www\.|^old\.|^m\./, ""); return h === "reddit.com" ? "Reddit" : /pinterest\.|^pin\.it$/.test(h) ? "Pinterest" : h === "flickr.com" ? "Flickr" : h; };
@@ -1652,7 +1652,8 @@ async function testLink(u) {
     for (const it of d.items || []) { if (NO.test(it.title || "") || ART.test(it.title || "")) continue; photos.push({ img: it.img, url: it.link || u, blog: linkName(u), k: "t" + photos.length, tags: [], kind: linkKind(u) }); }
     testRes.set(u, photos.length ? { state: "ok", msg: "Works. " + photos.length + " photos found" + (d.title ? " on " + d.title : "") + ".", photos } : { state: "bad", msg: "The page loads, but Reedly found no photos it can use there.", photos });
   } catch (e) {
-    testRes.set(u, { state: "bad", msg: e.message === "no helper" ? "Paste the helper's address above first." : /answered (401|403|429)/.test(e.message) ? "That site turns Reedly away. It needs a login or blocks apps." : e.message, photos: [] });
+    const down = e.name === "TypeError" || /abort|timed out/i.test(e.message);
+    testRes.set(u, down ? { state: "bad", msg: "Can't reach Reedly's helper. Check its address below.", photos: [], down: true } : { state: "bad", msg: e.message === "no helper" ? "Paste the helper's address above first." : /answered (401|403|429)/.test(e.message) ? "That site turns Reedly away. It needs a login or blocks apps." : e.message, photos: [] });
   }
   drawTest();
 }
@@ -1673,7 +1674,7 @@ async function testBlog(b) {
 }
 function drawTest() {
   const box = document.getElementById("testList"); box.innerHTML = "";
-  document.getElementById("helperBox").hidden = !!helper;
+  document.getElementById("helperBox").hidden = !!helper && !trial.some(b => testRes.get(b)?.down);
   if (!trial.length) { box.innerHTML = '<p class="tnote">Nothing being tested. Type a blog name above.</p>'; return; }
   for (const b of trial) {
     const r = testRes.get(b) || { state: "wait", msg: "Not checked yet", photos: [] };
