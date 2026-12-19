@@ -295,8 +295,10 @@ html.night .tab[aria-pressed=true]{background:rgba(129,216,208,.16)}
 </section>
 <section id="testView" hidden aria-label="Test sources">
   <div class="svhead"><h2>Test sources</h2></div>
-  <p class="tnote">Try a Tumblr blog here before it goes into your feed. Reedly checks whether Tumblr lets it in and shows a few of its photos.</p>
-  <form id="testForm" class="tform"><input id="testName" placeholder="Blog name, like jackie-em" autocapitalize="off" autocomplete="off" spellcheck="false"><button>Test</button></form>
+  <p class="tnote">Try a source before it goes into your feed: a Tumblr blog name, or a link to a subreddit, Pinterest board, Flickr page, RSS feed or web page. Reedly shows a few of its photos.</p>
+  <form id="testForm" class="tform"><input id="testName" placeholder="Blog name or link" autocapitalize="off" autocomplete="off" spellcheck="false"><button>Test</button></form>
+  <div id="helperBox" class="tnote" hidden>Links need Reedly's helper. Paste its address once:
+    <form id="helperForm" class="tform"><input id="helperUrl" placeholder="https://reedly-helper….workers.dev" autocapitalize="off" autocomplete="off" spellcheck="false" inputmode="url"><button>Save</button></form></div>
   <div id="testList"></div>
 </section>
 <section id="savedView" hidden aria-label="Saved photos">
@@ -814,6 +816,7 @@ function startFeed() {
   for (const x of sources) if (!stat.has(x.blog)) mark(x.blog, groupOf(x), "wait");
   if (useArena && arena.boards.length && Date.now() - arena.at < 7 * 864e5) for (const q of arenaQ) if (!stat.has("search: " + q)) mark("search: " + q, "Are.na search", "ok", { msg: "saved from earlier" });
   if (useMore) startExt(my);
+  if (helper) for (const l of links) { const x = makeExt("web", l.url, l.name); feed.sources.push(x); mark(x.blog, "Links", "wait"); }
   if (useArena) arenaBoards().then(bs => { if (feed?.my === my) for (const b of bs) { const x = makeArena(b); feed.sources.push(x); mark(x.blog, "Are.na boards", "wait"); } });
   queued.clear();
   els.feed.innerHTML = '<div class="note" id="loadingNote"><div>Loading photos…<pre id="status"></pre></div></div>'; els.feed.scrollTop = 0;
@@ -1007,6 +1010,10 @@ function drawList() {
   const mb = document.createElement("button"); mb.textContent = useMore ? "On" : "Off"; mb.setAttribute("aria-pressed", useMore);
   mb.onclick = () => { useMore = !useMore; store.set("reedly.useMore", useMore); drawList(); };
   m.append(ms, mb); els.list.append(m);
+  if (links.length) {
+    els.list.append(head("Your links (" + links.length + ")"));
+    for (const l of links) els.list.append(row(l.name, "Remove", () => { links = links.filter(x => x.url !== l.url); store.set("reedly.links", links); drawList(); }));
+  }
   els.list.append(head("Your blogs (" + blogs.length + ")"));
   for (const name of blogs) els.list.append(row(name, "Remove", () => { blogs = blogs.filter(b => b !== name); blocked = [...blocked, name]; store.set("reedly.blogs", blogs); store.set("reedly.blocked", blocked); drawList(); }));
   if (found.length) {
@@ -1110,16 +1117,33 @@ async function bskyFeeds() {
   if (feeds.length) { bsky = { at: Date.now(), feeds: feeds.slice(0, 20) }; store.set("reedly.bsky1", bsky); }
   return bsky.feeds;
 }
-function makeExt(kind, id, name) { const s = makeSource((kind === "bsky" ? "bluesky · " : "wikimedia · ") + name, false); s.ext = kind; s.extId = id; s.total = 1e9; s.off = kind === "commons" ? Math.floor(Math.random() * 4) * 30 : 0; return s; }
+// ---- Links: Reddit, Pinterest, Flickr, RSS feeds and web pages, read through Reedly's own helper on Cloudflare ----
+const HELPER_DEFAULT = "";
+let helper = store.get("reedly.helper", HELPER_DEFAULT) || HELPER_DEFAULT;
+let links = store.get("reedly.links", []);   // [{ url, name }]
+const linkKind = u => { const h = new URL(u).hostname.replace(/^www\.|^old\.|^m\./, ""); return h === "reddit.com" ? "Reddit" : /pinterest\.|^pin\.it$/.test(h) ? "Pinterest" : h === "flickr.com" ? "Flickr" : h; };
+const linkName = u => { try { const x = new URL(u), k = linkKind(u), path = x.pathname.replace(/\/+$/, "").split("/").filter(Boolean); return k === "Reddit" ? path.slice(0, 2).join("/") : k === "Pinterest" || k === "Flickr" ? k + " · " + path.slice(k === "Flickr" ? 1 : 0, 2).join("/") : k; } catch { return u; } };
+async function viaHelper(url, after) {
+  if (!helper) throw new Error("no helper");
+  const r = await fetchT(helper.replace(/\/+$/, "") + "/?url=" + encodeURIComponent(url) + (after ? "&after=" + encodeURIComponent(after) : ""));
+  let d = {}; try { d = await r.json(); } catch {}
+  if (!r.ok) throw new Error(d.error || "status " + r.status);
+  return d;
+}
+function makeExt(kind, id, name) { const s = makeSource((kind === "bsky" ? "bluesky · " : kind === "web" ? "" : "wikimedia · ") + name, false); s.ext = kind; s.extId = id; s.total = 1e9; s.off = kind === "commons" ? Math.floor(Math.random() * 4) * 30 : 0; return s; }
 async function fillExt(src) {
   let fresh = 0;
   const add = (img, url, who, text, big) => {
     if (!img || !/^https:\/\//.test(img) || NO.test(text) || ART.test(text)) return;
     const k = hash(img); if (viewedSet.has(k) || queued.has(k)) return;
     queued.add(k); fresh++;
-    src.buf.push({ img, k, url, blog: who, src: src.blog, tags: [], kind: src.ext === "bsky" ? "Bluesky" : "Wikimedia", big: big || null });
+    src.buf.push({ img, k, url, blog: who, src: src.blog, tags: [], kind: src.ext === "bsky" ? "Bluesky" : src.ext === "web" ? linkKind(src.extId) : "Wikimedia", big: big || null });
   };
-  if (src.ext === "bsky") {
+  if (src.ext === "web") {
+    const d = await viaHelper(src.extId, src.cursor);
+    for (const it of shuffle(d.items || [])) add(it.img, it.link || src.extId, src.blog, it.title || "");
+    src.cursor = d.after; if (!d.after) src.start = src.total;
+  } else if (src.ext === "bsky") {
     const r = await fetchT("https://public.api.bsky.app/xrpc/app.bsky.feed.getFeed?limit=40&feed=" + encodeURIComponent(src.extId) + (src.cursor ? "&cursor=" + encodeURIComponent(src.cursor) : ""));
     if (!r.ok) throw new Error("status " + r.status);
     const d = await r.json();
@@ -1152,7 +1176,7 @@ function startExt(my) {
 }
 
 // ---- Backup: blogs, hearts, Favorites, taste and seen photos in one small file, to open on another phone ----
-const BK_KEYS = ["reedly.boards", "reedly.blogs", "reedly.found2", "reedly.blocked", "reedly.interests", "reedly.arenaQ", "reedly.allowArt", "reedly.arenaHidden", "reedly.hearts", "reedly.love", "reedly.likedTags", "reedly.seen"];
+const BK_KEYS = ["reedly.boards", "reedly.blogs", "reedly.links", "reedly.helper", "reedly.found2", "reedly.blocked", "reedly.interests", "reedly.arenaQ", "reedly.allowArt", "reedly.arenaHidden", "reedly.hearts", "reedly.love", "reedly.likedTags", "reedly.seen"];
 async function gz(text, back) {
   const st = new Blob([text]).stream().pipeThrough(back ? new DecompressionStream("gzip") : new CompressionStream("gzip"));
   return back ? await new Response(st).text() : new Uint8Array(await new Response(st).arrayBuffer());
@@ -1622,8 +1646,19 @@ document.getElementById("svMoreBtn").onclick = async () => {
 
 // ---- Test tab: try a blog before it joins the feed ----
 const testRes = new Map();   // blog -> { state, msg, photos }
+async function testLink(u) {
+  try {
+    const d = await viaHelper(u), photos = [];
+    for (const it of d.items || []) { if (NO.test(it.title || "") || ART.test(it.title || "")) continue; photos.push({ img: it.img, url: it.link || u, blog: linkName(u), k: "t" + photos.length, tags: [], kind: linkKind(u) }); }
+    testRes.set(u, photos.length ? { state: "ok", msg: "Works. " + photos.length + " photos found" + (d.title ? " on " + d.title : "") + ".", photos } : { state: "bad", msg: "The page loads, but Reedly found no photos it can use there.", photos });
+  } catch (e) {
+    testRes.set(u, { state: "bad", msg: e.message === "no helper" ? "Paste the helper's address above first." : /answered (401|403|429)/.test(e.message) ? "That site turns Reedly away. It needs a login or blocks apps." : e.message, photos: [] });
+  }
+  drawTest();
+}
 async function testBlog(b) {
   testRes.set(b, { state: "busy", msg: "Checking…", photos: [] }); drawTest();
+  if (/^https:\/\//.test(b)) return testLink(b);
   try {
     const d = await tumblr(b, 0);
     const posts = d.posts || [], total = +d["posts-total"] || posts.length, photos = []; let adult = 0, drawn = 0;
@@ -1638,17 +1673,19 @@ async function testBlog(b) {
 }
 function drawTest() {
   const box = document.getElementById("testList"); box.innerHTML = "";
+  document.getElementById("helperBox").hidden = !!helper;
   if (!trial.length) { box.innerHTML = '<p class="tnote">Nothing being tested. Type a blog name above.</p>'; return; }
   for (const b of trial) {
     const r = testRes.get(b) || { state: "wait", msg: "Not checked yet", photos: [] };
     const c = document.createElement("div"); c.className = "tcard";
-    const h = document.createElement("div"); h.className = "thead"; h.innerHTML = '<span class="tdot"></span><b></b>'; h.querySelector("b").textContent = b; h.firstChild.classList.add(r.state === "ok" ? "ok" : r.state === "bad" ? "bad" : "x");
+    const h = document.createElement("div"); h.className = "thead"; h.innerHTML = '<span class="tdot"></span><b></b>'; h.querySelector("b").textContent = /^https:/.test(b) ? linkName(b) : b; h.firstChild.classList.add(r.state === "ok" ? "ok" : r.state === "bad" ? "bad" : "x");
     const m = document.createElement("div"); m.className = "tmsg"; m.textContent = r.msg;
     const st = document.createElement("div"); st.className = "tstrip";
     r.photos.slice(0, 8).forEach((it, i, arr) => { const t = document.createElement("button"), im = document.createElement("img"); im.src = it.img; im.loading = "lazy"; im.referrerPolicy = "no-referrer"; im.alt = "Photo from " + b; t.append(im); t.onclick = () => openViewer(it, null, arr, i, x => x); st.append(t); });
     const a = document.createElement("div"); a.className = "tacts";
-    const add = document.createElement("button"); add.className = "tadd"; add.textContent = blogs.includes(b) ? "In your feed ✓" : "Add to feed"; add.disabled = r.state !== "ok" || blogs.includes(b);
-    add.onclick = () => { blogs = [b, ...blogs.filter(x => x !== b)]; blocked = blocked.filter(x => x !== b); store.set("reedly.blogs", blogs); store.set("reedly.blocked", blocked); trial = trial.filter(x => x !== b); store.set("reedly.trial", trial); toast(b + " added to your feed"); drawTest(); startFeed(); };
+    const isLink = /^https:/.test(b), inFeed = isLink ? links.some(l => l.url === b) : blogs.includes(b);
+    const add = document.createElement("button"); add.className = "tadd"; add.textContent = inFeed ? "In your feed ✓" : "Add to feed"; add.disabled = r.state !== "ok" || inFeed;
+    add.onclick = isLink ? () => { links = [{ url: b, name: linkName(b) }, ...links.filter(l => l.url !== b)]; store.set("reedly.links", links); trial = trial.filter(x => x !== b); store.set("reedly.trial", trial); toast(linkName(b) + " added to your feed"); drawTest(); startFeed(); } : () => { blogs = [b, ...blogs.filter(x => x !== b)]; blocked = blocked.filter(x => x !== b); store.set("reedly.blogs", blogs); store.set("reedly.blocked", blocked); trial = trial.filter(x => x !== b); store.set("reedly.trial", trial); toast(b + " added to your feed"); drawTest(); startFeed(); };
     const again = document.createElement("button"); again.textContent = "Test again"; again.onclick = () => testBlog(b);
     const rm = document.createElement("button"); rm.textContent = "Remove"; rm.onclick = () => { trial = trial.filter(x => x !== b); store.set("reedly.trial", trial); testRes.delete(b); drawTest(); };
     a.append(add, again, rm); c.append(h, m, st, a); box.append(c);
@@ -1657,10 +1694,26 @@ function drawTest() {
 }
 document.getElementById("testForm").onsubmit = e => {
   e.preventDefault();
-  const v = document.getElementById("testName").value.trim().toLowerCase().replace(/^https?:\/\//, "").replace(/^www\.tumblr\.com\//, "").replace(/^tumblr\.com\//, "").replace(/\.tumblr\.com.*$/, "").replace(/^@/, "").replace(/\/.*$/, "");
+  const raw = document.getElementById("testName").value.trim();
+  if (/\./.test(raw) && !/tumblr\.com/i.test(raw)) {
+    let u; try { u = new URL(/^https?:\/\//i.test(raw) ? raw : "https://" + raw); } catch { toast("That link doesn't look right"); return; }
+    u.protocol = "https:"; u.hash = ""; const s = u.href;
+    if (/(^|\.)(instagram|facebook|x|twitter|threads)\.(com|net)$/i.test(u.hostname)) { toast("Instagram, Facebook, Threads and X block outside apps"); return; }
+    if (!trial.includes(s)) { trial = [s, ...trial]; store.set("reedly.trial", trial); }
+    testRes.delete(s); document.getElementById("testName").value = ""; drawTest(); return;
+  }
+  const v = raw.toLowerCase().replace(/^https?:\/\//, "").replace(/^www\.tumblr\.com\//, "").replace(/^tumblr\.com\//, "").replace(/\.tumblr\.com.*$/, "").replace(/^@/, "").replace(/\/.*$/, "");
   if (!/^[a-z0-9-]{1,32}$/.test(v)) { toast("Type just the blog name, like jackie-em"); return; }
   if (!trial.includes(v)) { trial = [v, ...trial]; store.set("reedly.trial", trial); }
   testRes.delete(v); document.getElementById("testName").value = ""; drawTest();
+};
+document.getElementById("helperForm").onsubmit = e => {
+  e.preventDefault();
+  const v = document.getElementById("helperUrl").value.trim().replace(/\/+$/, "");
+  if (!/^https:\/\/[a-z0-9.-]+\.[a-z]{2,}$/i.test(v)) { toast("Paste the full address, starting with https://"); return; }
+  helper = v; store.set("reedly.helper", v); document.getElementById("helperUrl").value = "";
+  for (const b of trial) if (/^https:/.test(b)) testRes.delete(b);
+  toast("Helper saved"); drawTest(); startFeed();
 };
 document.getElementById("testBtn").onclick = () => showView(view === "test" ? "feed" : "test");
 // ---- AI enhance is switched off. Photos it already changed can be put back from the screenshots. ----
