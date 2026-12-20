@@ -520,7 +520,11 @@ const ADDED = [["reedly.added1", ["blogmoderne", "arrogant-elegant", "hellomybom
     "billionairestatus", "dreamcardept", "angularity", "wellappointeddesk", "minimaldesks", "techhypezone",
     "nasa", "cosmicvastness", "distant-traveller", "spacevortex", "into--the--cosmos", "8bitfuture", "hyperwave"]],
   // Victoria's Secret (Dec 2026)
-  ["reedly.added3", ["hellomybombshells", "loveangelcandice", "candiceswanepoeldaily-blog", "spilt-laughter", "victoriassecret"]]];
+  ["reedly.added3", ["hellomybombshells", "loveangelcandice", "candiceswanepoeldaily-blog", "spilt-laughter", "victoriassecret"]],
+  // Renaissance and classical paintings, art deco (Dec 2026)
+  ["reedly.added4", ["oldpaintings", "estebanh", "ikonostasis", "bythebrush", "georgianadesign", "setdeco"]]];
+// Painting blogs: their posts skip the drawings-and-illustrations filter.
+const ART_OK = new Set(["oldpaintings", "estebanh", "ikonostasis", "bythebrush"]);
 for (const [flag, list] of ADDED) if (!store.get(flag, false)) {
   const gone = new Set(store.get("reedly.blocked", []));
   blogs = [...list.filter(b => !blogs.includes(b) && !gone.has(b)), ...blogs];
@@ -935,7 +939,7 @@ async function fill(src) {
     for (const p of d.posts || []) {
       const t = textOf(p);
       if (NO.test(t)) continue;
-      if (ART.test(t) || (src.isFound && ART_FOUND.test((p.tags || []).join(" ")))) { art++; continue; }
+      if (!ART_OK.has(src.blog) && (ART.test(t) || (src.isFound && ART_FOUND.test((p.tags || []).join(" "))))) { art++; continue; }
       if (discover && feed && !src.isFound) for (const b of [p["reblogged-from-name"], p["reblogged-root-name"]]) addFound(b);
       const its = postItems(p, src.blog, name, src.isFound);
       fresh += its.length;
@@ -1321,6 +1325,11 @@ async function bskyFeeds() {
 const HELPER_DEFAULT = "https://reedly-helper.knight1248.workers.dev";
 let helper = store.get("reedly.helper", HELPER_DEFAULT) || HELPER_DEFAULT;
 let links = store.get("reedly.links", []);   // [{ url, name }]
+if (!store.get("reedly.addedLinks2", false)) {   // art deco architecture photos on Flickr
+  const u = "https://www.flickr.com/services/feeds/photos_public.gne?tags=artdecoarchitecture&format=rss2";
+  if (!links.some(l => l.url === u)) { links = [...links, { url: u, name: "Flickr · art deco architecture" }]; store.set("reedly.links", links); }
+  store.set("reedly.addedLinks2", true);
+}
 if (!store.get("reedly.addedLinks1", false)) {   // NASA's Image of the Day
   const u = "https://www.nasa.gov/feeds/iotd-feed/";
   if (!links.some(l => l.url === u)) { links = [...links, { url: u, name: "NASA Image of the Day" }]; store.set("reedly.links", links); }
