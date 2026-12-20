@@ -317,6 +317,11 @@ html.day #svBar button{background:rgba(0,0,0,.07);color:#161616}
 .panel,html.day .panel{background:var(--glassStrong);border:1px solid var(--rim);border-bottom:0;box-shadow:inset 0 1px 0 var(--shine)}
 #sheet,#menu,html.day #sheet,html.day #menu{background:rgba(0,0,0,.25)}
 .row,#menu .panel button{border-top-color:rgba(127,127,127,.22)!important}
+.tab svg{stroke-width:1.5!important;width:29px!important;height:29px!important}
+.tab[aria-pressed=true]:not(.me) svg{stroke-width:1.5!important}
+#home[aria-pressed=true] svg{fill:none!important}
+.tab.me svg.rmark{width:28px;height:28px;stroke:none;outline:none!important}
+.rmark text{font:400 20px Georgia,"Times New Roman",serif;fill:currentColor}
 </style>
 </head>
 <body>
@@ -400,11 +405,11 @@ html.day #svBar button{background:rgba(0,0,0,.07);color:#161616}
   <feDisplacementMap in="soft" in2="map" scale="34" xChannelSelector="R" yChannelSelector="G"/>
 </filter></svg>
 <nav id="tabs" aria-label="Reedly"><span id="tabBlob" aria-hidden="true"></span>
-  <button class="tab" id="home" aria-label="Home" aria-pressed="true"><svg viewBox="0 0 24 24"><path d="M4 10.5 12 4l8 6.5V20a1 1 0 0 1-1 1h-4.5v-6h-5v6H5a1 1 0 0 1-1-1z"/></svg></button>
-  <button class="tab" id="savedBtn" aria-label="Saved photos" aria-pressed="false"><svg viewBox="0 0 24 24"><rect x="3.5" y="4.5" width="17" height="15" rx="3"/><circle cx="9" cy="10" r="1.8"/><path d="m4 17 5-4.5 4 3.5 3-2.5 4 3.5"/></svg></button>
-  <button class="tab" id="testBtn" aria-label="Test sources" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M9 3h6M10 3v6L4.5 18.5A1.7 1.7 0 0 0 6 21h12a1.7 1.7 0 0 0 1.5-2.5L14 9V3M7 15h10"/></svg></button>
-  <button class="tab" id="statusBtn" aria-label="Status" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M3 12h4l3-8 4 16 3-8h4"/></svg></button>
-  <button class="tab me" id="manage" aria-label="Blogs" aria-pressed="false"><svg class="crest" viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="32" r="32" fill="#0B3B38"/><circle cx="32" cy="32" r="26" fill="none" stroke="#E6C88A" stroke-width="1.6"/><circle cx="32" cy="32" r="23" fill="none" stroke="#81D8D0" stroke-width="0.9"/><text x="32" y="32" dy="0.35em" text-anchor="middle" font-family="Georgia,'Times New Roman',FreeSerif,serif" font-size="34" fill="#81D8D0">R</text></svg></button>
+  <button class="tab" id="home" aria-label="Home" aria-pressed="true"><svg viewBox="0 0 24 24"><path d="M4 12 12 5l8 7M8 19h8"/></svg></button>
+  <button class="tab" id="savedBtn" aria-label="Saved photos" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="m4 16 5-5 4 4 2-2 5 5"/><circle cx="16" cy="8" r="1.6"/></svg></button>
+  <button class="tab" id="testBtn" aria-label="Test sources" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M9.5 4h5M10.5 4v5.5L6 18.3c-.4.8.2 1.7 1.1 1.7h9.8c.9 0 1.5-.9 1.1-1.7L13.5 9.5V4M8.2 15h7.6"/></svg></button>
+  <button class="tab" id="statusBtn" aria-label="Status" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M6 19v-5M12 19V6M18 19v-8"/></svg></button>
+  <button class="tab me" id="manage" aria-label="Blogs" aria-pressed="false"><svg class="rmark" viewBox="0 0 24 24" aria-hidden="true"><text x="12" y="18.2" text-anchor="middle">R</text></svg></button>
 </nav>
 <main id="feed"><div class="note"><div>Loading photos…<pre id="status"></pre></div></div></main>
 
