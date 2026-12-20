@@ -514,7 +514,11 @@ const firstRun = !store.get("reedly.interests", null) && !store.get("reedly.seen
 const allowArt = store.get("reedly.allowArt", false);
 let blogs = store.get("reedly.blogs", DEFAULT_BLOGS);
 // Blogs added later reach phones that already have a saved list too (once; removing one later sticks).
-const ADDED = [["reedly.added1", ["blogmoderne", "arrogant-elegant", "hellomybombshells", "modelcoutureee"]]];
+const ADDED = [["reedly.added1", ["blogmoderne", "arrogant-elegant", "hellomybombshells", "modelcoutureee"]],
+  // Luxury, tech and space (Dec 2026)
+  ["reedly.added2", ["johnny-escobar", "srbm", "envyavenue", "theluxurious-lifestyle", "overclassy", "76seven", "imposingtrends", "stayfr-sh", "carbonandfiber",
+    "billionairestatus", "dreamcardept", "angularity", "wellappointeddesk", "minimaldesks", "techhypezone",
+    "nasa", "cosmicvastness", "distant-traveller", "spacevortex", "into--the--cosmos", "8bitfuture", "hyperwave"]]];
 for (const [flag, list] of ADDED) if (!store.get(flag, false)) {
   const gone = new Set(store.get("reedly.blocked", []));
   blogs = [...list.filter(b => !blogs.includes(b) && !gone.has(b)), ...blogs];
@@ -1315,6 +1319,11 @@ async function bskyFeeds() {
 const HELPER_DEFAULT = "https://reedly-helper.knight1248.workers.dev";
 let helper = store.get("reedly.helper", HELPER_DEFAULT) || HELPER_DEFAULT;
 let links = store.get("reedly.links", []);   // [{ url, name }]
+if (!store.get("reedly.addedLinks1", false)) {   // NASA's Image of the Day
+  const u = "https://www.nasa.gov/feeds/iotd-feed/";
+  if (!links.some(l => l.url === u)) { links = [...links, { url: u, name: "NASA Image of the Day" }]; store.set("reedly.links", links); }
+  store.set("reedly.addedLinks1", true);
+}
 const linkKind = u => { const h = new URL(u).hostname.replace(/^www\.|^old\.|^m\./, ""); return h === "reddit.com" ? "Reddit" : /pinterest\.|^pin\.it$/.test(h) ? "Pinterest" : h === "flickr.com" ? "Flickr" : h; };
 const linkName = u => { try { const x = new URL(u), k = linkKind(u), path = x.pathname.replace(/\/+$/, "").split("/").filter(Boolean); return k === "Reddit" ? path.slice(0, 2).join("/") : k === "Pinterest" || k === "Flickr" ? k + " · " + path.slice(k === "Flickr" ? 1 : 0, 2).join("/") : k; } catch { return u; } };
 async function viaHelper(url, after) {
