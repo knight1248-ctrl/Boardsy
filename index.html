@@ -556,7 +556,18 @@ let likedTags = store.get("reedly.likedTags", {}); // tag -> hearts
 const PLAIN_TAGS = new Set(["photography", "photo", "photos", "aesthetic", "aesthetics", "inspiration", "inspo", "style", "beautiful", "beauty", "love", "life", "tumblr", "pretty", "original", "reblog", "lifestyle", "luxury", "fashion", "art", "design", "photographers on tumblr", "mine", "my post"]);
 const usefulTags = tags => (tags || []).filter(t => t.length > 2 && !PLAIN_TAGS.has(t) && !NO.test(t));
 const topTags = n => Object.entries(likedTags).sort((a, b) => b[1] - a[1]).slice(0, n).map(([t]) => t);
-const weight = s => 1 + 2 * Math.min(love[s.blog] || 0, 5);
+// Favorites get a gentle boost (up to 3x), and a source shown recently waits its turn: it's back to full chance after about a day.
+let srcLast = store.get("reedly.srcLast", {}), srcLastT = 0;
+const srcFresh = s => { const t = srcLast[s.blog]; if (!t) return 1; const h = (Date.now() - t) / 36e5; return Math.min(1, 0.04 + h / 20); };
+const weight = s => (1 + 0.4 * Math.min(love[s.blog] || 0, 5)) * srcFresh(s);
+function noteShown(s) {
+  if (!s?.blog || s.saved) return;
+  srcLast[s.blog] = Date.now();
+  clearTimeout(srcLastT); srcLastT = setTimeout(() => {
+    const e = Object.entries(srcLast); if (e.length > 800) srcLast = Object.fromEntries(e.sort((a, b) => b[1] - a[1]).slice(0, 600));
+    store.set("reedly.srcLast", srcLast);
+  }, 3000);
+}
 function wpick(pool) { let r = Math.random() * pool.reduce((a, s) => a + weight(s), 0); for (const s of pool) if ((r -= weight(s)) <= 0) return s; return pool[pool.length - 1]; }
 
 // ---- Photos already seen: kept on this phone, never shown again ----
@@ -832,10 +843,18 @@ async function importShots(files) {
 async function drawSaved() { try { const n = (await savedKeys()).length; document.getElementById("savedInfo").textContent = "Saved photos: " + n.toLocaleString(); } catch { document.getElementById("savedInfo").textContent = "Saved photos: not available here"; } }
 function makeSaved() { const s = makeSource("Saved", false); s.saved = true; return s; }
 async function fillSaved(src) {
-  if (!src.keys) src.keys = shuffle((await savedKeys()).filter(k => !viewedSet.has(k)));
+  if (!src.keys) {
+    const all = await savedKeys();
+    src.keys = shuffle(all.filter(k => !viewedSet.has(k)));
+    if (!src.keys.length && all.length) {   // every saved photo has been seen: start over with a fresh shuffle
+      const savedSet = new Set(all);
+      viewed = viewed.filter(k => !savedSet.has(k)); for (const k of all) viewedSet.delete(k); store.set("reedly.seen", viewed);
+      src.keys = shuffle(all);
+    }
+  }
   const take = src.keys.splice(0, 20);
   for (const k of take) { const r = await savedGet(k); if (r?.blob && !queued.has(k)) { queued.add(k); src.buf.push({ img: URL.createObjectURL(r.blob), k, url: null, blog: "Saved", src: "Saved", tags: [], kind: "Saved" }); } }
-  if (!src.keys.length) src.start = src.total = 0;
+  if (!src.keys.length) src.keys = null;   // next time, pick up the rest or start the round over
 }
 
 // ---- Feed: blogs page on their own; each next photo comes from a random blog ----
@@ -1016,7 +1035,7 @@ async function more(n) {
     // Take one of the next few in that source's line, so photos from one post don't come back to back.
     const i = Math.floor(Math.random() * Math.min(5, s.buf.length));
     addCard(s.buf.splice(i, 1)[0]); added++;
-    s.shown = (s.shown || 0) + 1;
+    s.shown = (s.shown || 0) + 1; noteShown(s);
     recentSrc.push(s); if (recentSrc.length > 12) recentSrc.shift();
   }
   if (f.my === token) {   // stay ahead in the background, with photos waiting from many sources at once
@@ -1398,7 +1417,7 @@ document.getElementById("restoreFile").onchange = async e => {
 // Each phone keeps a time for every setting it changes; when two phones differ, the newer change wins.
 // Hearts are matched one by one, and a removed heart is remembered, so it doesn't come back from the other phone.
 const SYNC_KEYS = ["reedly.boards", "reedly.blogs", "reedly.links", "reedly.found2", "reedly.blocked", "reedly.interests", "reedly.arenaQ", "reedly.allowArt",
-  "reedly.arenaHidden", "reedly.love", "reedly.likedTags", "reedly.cats", "reedly.trial", "reedly.discover", "reedly.theme", "reedly.palette", "reedly.hearts", "reedly.seen"];
+  "reedly.arenaHidden", "reedly.love", "reedly.likedTags", "reedly.cats", "reedly.trial", "reedly.discover", "reedly.theme", "reedly.palette", "reedly.srcLast", "reedly.hearts", "reedly.seen"];
 let syncId = store.get("reedly.syncId", null), syncMod = store.get("reedly.syncMod", {}), syncGone = store.get("reedly.syncGone", {});
 let syncApplying = false, syncT = 0, syncBusy = false, syncLast = 0, syncDirty = false, syncNote = "";
 const syncUrl = () => helper.replace(/\/+$/, "") + "/sync/" + syncId;
