@@ -522,7 +522,12 @@ const ADDED = [["reedly.added1", ["blogmoderne", "arrogant-elegant", "hellomybom
   // Victoria's Secret (Dec 2026)
   ["reedly.added3", ["hellomybombshells", "loveangelcandice", "candiceswanepoeldaily-blog", "spilt-laughter", "victoriassecret"]],
   // Renaissance and classical paintings, art deco (Dec 2026)
-  ["reedly.added4", ["oldpaintings", "estebanh", "ikonostasis", "bythebrush", "georgianadesign", "setdeco"]]];
+  ["reedly.added4", ["oldpaintings", "estebanh", "ikonostasis", "bythebrush", "georgianadesign", "setdeco"]],
+  // Put back what an older sync merge dropped (Dec 2026)
+  ["reedly.restore1", [...DEFAULT_BLOGS, "johnny-escobar", "srbm", "envyavenue", "theluxurious-lifestyle", "overclassy", "76seven", "imposingtrends", "stayfr-sh", "carbonandfiber",
+    "billionairestatus", "dreamcardept", "angularity", "wellappointeddesk", "minimaldesks", "techhypezone", "nasa", "cosmicvastness", "distant-traveller", "spacevortex",
+    "into--the--cosmos", "8bitfuture", "hyperwave", "hellomybombshells", "loveangelcandice", "candiceswanepoeldaily-blog", "spilt-laughter", "victoriassecret",
+    "captainwhitbyoz", "those-r-amazing", "jackie-em", "perpetuance", "shibuyatokyo", "thisisjustbeauty", "amazingvisages", "mindovermaddness"]]];
 // Painting blogs: their posts skip the drawings-and-illustrations filter.
 const ART_OK = new Set(["oldpaintings", "estebanh", "ikonostasis", "bythebrush"]);
 for (const [flag, list] of ADDED) if (!store.get(flag, false)) {
@@ -671,7 +676,9 @@ const textOf = p => [...(p.tags || []), p["regular-title"] || "", p["photo-capti
 // Your taste, plus the Linxspiration look: minimal workspaces, flat lays, clean modern interiors, the modern gentleman.
 const ARENA_Q = ["old money", "quiet luxury", "luxury lifestyle", "supercars", "classic cars", "modern architecture", "interior design", "luxury homes", "yachts", "fashion editorial", "watches",
   "minimalist workspace", "desk setup", "flat lay", "minimal interior", "modern gentleman", "minimalist menswear", "everyday carry", "monochrome"];
-const arenaQ = store.get("reedly.arenaQ", ARENA_Q);
+let arenaQ0 = store.get("reedly.arenaQ", ARENA_Q);
+if (!store.get("reedly.restoreQ1", false)) { arenaQ0 = [...new Set([...arenaQ0, ...ARENA_Q])]; store.set("reedly.arenaQ", arenaQ0); store.set("reedly.restoreQ1", true); }   // put back searches an older sync dropped
+const arenaQ = arenaQ0;
 // Boards about screens, not the real thing (websites, apps, fonts), are skipped.
 const OFF_TOPIC = new RegExp("\\b(web|website|websites|ui|ux|app|apps|interface|font|fonts|logo|branding|css|code|dashboard" + (allowArt ? "" : "|typography|type|graphic|poster|illustration|illustrations|drawing|drawings|anime|manga|cartoon|cartoons|comics|sketchbook|character") + ")\\b", "i");
 let arena = store.get("reedly.arena3", { at: 0, boards: [] });
@@ -985,7 +992,7 @@ let feed = null, token = 0;
 function shuffle(a) { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }
 function startFeed() {
   const my = ++token;
-  const sources = shuffle([...blogs.map(b => makeSource(b, false)), ...subs.map(r => makeSource("r/" + r, false, r)), ...(discover ? found.map(b => makeSource(b, true)) : [])]);
+  const sources = shuffle([...blogs.map(b => makeSource(b, false)), ...subs.map(r => makeSource("r/" + r, false, r)), ...(discover ? found.filter(b => !blogs.includes(b)).map(b => makeSource(b, true)) : [])]);
   feed = { sources, count: 0, my };
   savedKeys().then(ks => { if (ks.length && feed?.my === my) feed.sources.push(makeSaved()); }).catch(() => {});
   for (const x of sources) if (!stat.has(x.blog)) mark(x.blog, groupOf(x), "wait");
@@ -1216,7 +1223,7 @@ function drawList() {
   syncRows(head, row);
   if (links.length) {
     els.list.append(head("Your links (" + links.length + ")"));
-    for (const l of links) els.list.append(row(l.name, "Remove", () => { links = links.filter(x => x.url !== l.url); store.set("reedly.links", links); drawList(); }));
+    for (const l of links) els.list.append(row(l.name, "Remove", () => { links = links.filter(x => x.url !== l.url); store.set("reedly.links", links); store.set("reedly.linksGone", [...new Set([...store.get("reedly.linksGone", []), l.url])]); drawList(); }));
   }
   els.list.append(head("Your blogs (" + blogs.length + ")"));
   for (const name of blogs) els.list.append(row(name, "Remove", () => { blogs = blogs.filter(b => b !== name); blocked = [...blocked, name]; store.set("reedly.blogs", blogs); store.set("reedly.blocked", blocked); drawList(); }));
@@ -1443,7 +1450,7 @@ document.getElementById("restoreFile").onchange = async e => {
 // Each phone keeps a time for every setting it changes; when two phones differ, the newer change wins.
 // Hearts are matched one by one, and a removed heart is remembered, so it doesn't come back from the other phone.
 const SYNC_KEYS = ["reedly.boards", "reedly.blogs", "reedly.links", "reedly.found2", "reedly.blocked", "reedly.interests", "reedly.arenaQ", "reedly.allowArt",
-  "reedly.arenaHidden", "reedly.love", "reedly.likedTags", "reedly.cats", "reedly.trial", "reedly.discover", "reedly.theme", "reedly.palette", "reedly.srcLast", "reedly.hearts", "reedly.seen"];
+  "reedly.arenaHidden", "reedly.love", "reedly.likedTags", "reedly.cats", "reedly.trial", "reedly.discover", "reedly.theme", "reedly.palette", "reedly.srcLast", "reedly.linksGone", "reedly.hearts", "reedly.seen"];
 let syncId = store.get("reedly.syncId", null), syncMod = store.get("reedly.syncMod", {}), syncGone = store.get("reedly.syncGone", {});
 let syncApplying = false, syncT = 0, syncBusy = false, syncLast = 0, syncDirty = false, syncNote = "";
 const syncUrl = () => helper.replace(/\/+$/, "") + "/sync/" + syncId;
@@ -1487,8 +1494,16 @@ function mergeIn(r, first) {
     const uni = (a, b) => [...new Set([...(a || []), ...(b || [])])], max = (a, b) => { const o = { ...(a || {}) }; for (const [k, v] of Object.entries(b || {})) o[k] = Math.max(o[k] || 0, v); return o; };
     set("reedly.seen", uni(g("reedly.seen"), r.data["reedly.seen"]).slice(-40000));
     for (const k of ["reedly.love", "reedly.likedTags"]) set(k, max(g(k), r.data[k]));
+    // Lists that grow on both phones are combined, never replaced. What you remove is kept out by the
+    // "removed" lists (blocked blogs, removed links), which follow the newest change.
+    for (const k of ["reedly.blocked", "reedly.linksGone"]) if ((r.mod?.[k] || 0) > (syncMod[k] || 0) && k in r.data) { set(k, r.data[k]); syncMod[k] = r.mod[k]; }
+    const blockedNow = new Set(g("reedly.blocked") || []), goneLinks = new Set(g("reedly.linksGone") || []);
+    set("reedly.blogs", uni(g("reedly.blogs") ?? DEFAULT_BLOGS, r.data["reedly.blogs"]).filter(b => !blockedNow.has(b)));
+    set("reedly.found2", uni(g("reedly.found2"), r.data["reedly.found2"]).filter(b => !blockedNow.has(b)).slice(-250));
+    set("reedly.arenaQ", uni(g("reedly.arenaQ") ?? ARENA_Q, r.data["reedly.arenaQ"]));
+    { const m = new Map(); for (const l of [...(g("reedly.links") || []), ...(r.data["reedly.links"] || [])]) if (!goneLinks.has(l.url) && !m.has(l.url)) m.set(l.url, l); set("reedly.links", [...m.values()]); }
     for (const k of SYNC_KEYS) {
-      if (["reedly.hearts", "reedly.seen", "reedly.love", "reedly.likedTags"].includes(k) || !(k in r.data)) continue;
+      if (["reedly.hearts", "reedly.seen", "reedly.love", "reedly.likedTags", "reedly.blogs", "reedly.found2", "reedly.blocked", "reedly.links", "reedly.linksGone", "reedly.arenaQ"].includes(k) || !(k in r.data)) continue;
       if (first && Array.isArray(r.data[k]) && k !== "reedly.blocked") {   // joining: keep both phones' lists
         const blockedAll = uni(g("reedly.blocked"), r.data["reedly.blocked"]);
         set(k, uni(k === "reedly.blogs" ? g(k) ?? DEFAULT_BLOGS : g(k), r.data[k]).filter(x => typeof x !== "string" || !["reedly.blogs", "reedly.found2"].includes(k) || !blockedAll.includes(x)));
@@ -2121,7 +2136,7 @@ function drawTest() {
     const a = document.createElement("div"); a.className = "tacts";
     const isLink = /^https:/.test(b), inFeed = isLink ? links.some(l => l.url === b) : blogs.includes(b);
     const add = document.createElement("button"); add.className = "tadd"; add.textContent = inFeed ? "In your feed ✓" : "Add to feed"; add.disabled = r.state !== "ok" || inFeed;
-    add.onclick = isLink ? () => { links = [{ url: b, name: linkName(b) }, ...links.filter(l => l.url !== b)]; store.set("reedly.links", links); trial = trial.filter(x => x !== b); store.set("reedly.trial", trial); toast(linkName(b) + " added to your feed"); drawTest(); startFeed(); } : () => { blogs = [b, ...blogs.filter(x => x !== b)]; blocked = blocked.filter(x => x !== b); store.set("reedly.blogs", blogs); store.set("reedly.blocked", blocked); trial = trial.filter(x => x !== b); store.set("reedly.trial", trial); toast(b + " added to your feed"); drawTest(); startFeed(); };
+    add.onclick = isLink ? () => { links = [{ url: b, name: linkName(b) }, ...links.filter(l => l.url !== b)]; store.set("reedly.links", links); store.set("reedly.linksGone", store.get("reedly.linksGone", []).filter(u => u !== b)); trial = trial.filter(x => x !== b); store.set("reedly.trial", trial); toast(linkName(b) + " added to your feed"); drawTest(); startFeed(); } : () => { blogs = [b, ...blogs.filter(x => x !== b)]; blocked = blocked.filter(x => x !== b); store.set("reedly.blogs", blogs); store.set("reedly.blocked", blocked); trial = trial.filter(x => x !== b); store.set("reedly.trial", trial); toast(b + " added to your feed"); drawTest(); startFeed(); };
     const again = document.createElement("button"); again.textContent = "Test again"; again.onclick = () => testBlog(b);
     const rm = document.createElement("button"); rm.textContent = "Remove"; rm.onclick = () => { trial = trial.filter(x => x !== b); store.set("reedly.trial", trial); testRes.delete(b); drawTest(); };
     a.append(add, again, rm); c.append(h, m, st, a); box.append(c);
