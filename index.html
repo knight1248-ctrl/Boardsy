@@ -257,6 +257,37 @@ html.night .tab[aria-pressed=true]{background:rgba(129,216,208,.16)}
 .tab.me[aria-pressed=true] svg{outline:2px solid currentColor;outline-offset:2px;border-radius:50%}
 .tab:focus-visible{outline:2px solid var(--barInk);outline-offset:-4px}
 .syncnote{margin:4px 0 6px;font-size:14px;opacity:.8;line-height:1.4}
+/* ---- Day theme: warm ivory and white, black type, the same Tiffany accents. Night is the dark look above. ---- */
+html.day{--bg:#F3F0EA;--card:#E2DDD4;--ink:#161616;--soft:#5E5A54;--barBg:#FFFFFF;--barInk:#111111;--navBg:#FFFFFF;--navInk:#0B3B38;background:#F3F0EA;color-scheme:light}
+html.day .icon[aria-pressed=true]{background:rgba(0,0,0,.07)}
+html.day #tabs{box-shadow:0 6px 24px rgba(0,0,0,.16)}
+html.day .tab[aria-pressed=true]{background:rgba(129,216,208,.45)}
+html.day header{box-shadow:0 1px 0 rgba(0,0,0,.06)}
+html.day .chip{border-color:#C9C2B6}
+html.day .card .meta{color:#ececec}html.day .card .meta b{color:#fff}
+html.day .panel,html.day #svParts,html.day #svCheck,html.day .tcard,html.day .sum div{background:#FFFFFF}
+html.day #sheet,html.day #menu{background:rgba(0,0,0,.35)}
+html.day .row,html.day #menu .panel button,html.day .src{border-top-color:#E7E2D9}
+html.day .row button{border-color:#C9C2B6}
+html.day .add input,html.day .tform input{background:#FFFFFF;color:#161616;border:1.5px solid #D6D0C5}
+html.day .bacts button,html.day .svbtns button,html.day #svSelBtn,html.day .svic,html.day .tacts button,html.day #svZip,html.day #svOut,html.day #svDups,html.day #svParts button.done{background:#E9E4DB!important;color:#161616!important}
+html.day #svWipe{background:#E9E4DB!important;color:#B42318!important}
+html.day .svbtns button:first-child,html.day .bacts button:first-child,html.day #svAddBtn,html.day .tacts .tadd{background:var(--tif)!important;color:var(--onTif)!important}
+html.day .bchips button{border-color:#C9C2B6;color:#333}
+html.day .bchips button[aria-pressed=true]{color:var(--onTif)}
+html.day .svh,html.day #aboutView,html.day #aboutView h2{color:#161616}
+html.day .alead{color:#2F6F69}
+html.day .afeat,html.day #aboutView .pfoot{border-top-color:rgba(0,0,0,.08)}
+html.day .afeat svg{stroke:#0B3B38;background:rgba(129,216,208,.3)}
+html.day .favs button,html.day .tstrip button{background:#DDD7CC}
+html.day #menu .panel button.danger{color:#B42318}
+html.day #toast,html.day #updBar,html.day #svBar{background:#161616;color:#fff}
+html.day #svBar button{background:#333;color:#fff}html.day #svBar #svMove,html.day #updBar button{background:#81D8D0;color:#0B3B38}
+html.day .note pre{color:#6b6b6b}
+html.day .tdot{box-shadow:0 0 0 1px rgba(0,0,0,.08)}
+.theme3{display:flex;gap:6px}.theme3 button{height:36px;padding:0 12px;border-radius:18px;border:1.5px solid #555;color:var(--soft);font-size:14px}
+html.day .theme3 button{border-color:#C9C2B6}
+.theme3 button[aria-pressed=true]{background:var(--tif);border-color:var(--tif);color:var(--onTif)}
 </style>
 </head>
 <body>
@@ -1022,6 +1053,11 @@ function drawList() {
   const mb = document.createElement("button"); mb.textContent = useMore ? "On" : "Off"; mb.setAttribute("aria-pressed", useMore);
   mb.onclick = () => { useMore = !useMore; store.set("reedly.useMore", useMore); drawList(); };
   m.append(ms, mb); els.list.append(m);
+  { const r = document.createElement("div"); r.className = "row"; const t = document.createElement("span"); t.textContent = "Look"; const g = document.createElement("div"); g.className = "theme3";
+    const mode = store.get("reedly.theme", "auto");
+    for (const [v, label] of [["auto", "Auto"], ["day", "Day"], ["night", "Night"]]) { const b = document.createElement("button"); b.textContent = label; b.setAttribute("aria-pressed", mode === v); b.onclick = () => { store.set("reedly.theme", v); nightBar(); drawList(); }; g.append(b); }
+    els.list.append(head("Day and night"), r); r.append(t, g);
+    const n = document.createElement("p"); n.className = "syncnote"; n.textContent = mode === "auto" ? "Light from sunrise, dark after sunset." : mode === "day" ? "Always light." : "Always dark."; els.list.append(n); }
   syncRows(head, row);
   if (links.length) {
     els.list.append(head("Your links (" + links.length + ")"));
@@ -1242,7 +1278,7 @@ document.getElementById("restoreFile").onchange = async e => {
 // Each phone keeps a time for every setting it changes; when two phones differ, the newer change wins.
 // Hearts are matched one by one, and a removed heart is remembered, so it doesn't come back from the other phone.
 const SYNC_KEYS = ["reedly.boards", "reedly.blogs", "reedly.links", "reedly.found2", "reedly.blocked", "reedly.interests", "reedly.arenaQ", "reedly.allowArt",
-  "reedly.arenaHidden", "reedly.love", "reedly.likedTags", "reedly.cats", "reedly.trial", "reedly.discover", "reedly.hearts", "reedly.seen"];
+  "reedly.arenaHidden", "reedly.love", "reedly.likedTags", "reedly.cats", "reedly.trial", "reedly.discover", "reedly.theme", "reedly.hearts", "reedly.seen"];
 let syncId = store.get("reedly.syncId", null), syncMod = store.get("reedly.syncMod", {}), syncGone = store.get("reedly.syncGone", {});
 let syncApplying = false, syncT = 0, syncBusy = false, syncLast = 0, syncDirty = false, syncNote = "";
 const syncUrl = () => helper.replace(/\/+$/, "") + "/sync/" + syncId;
@@ -2387,10 +2423,13 @@ function sunMinutes(d) {
   const noon = 720 - 4 * lon - eot - d.getTimezoneOffset();
   return [noon - 4 * ha, noon + 4 * ha];   // sunrise, sunset, in minutes after local midnight
 }
+// Day theme from sunrise to sunset, night theme after dark. "Day" or "Night" in the Blogs sheet keeps one look all the time.
 function nightBar() {
-  const d = new Date(), m = d.getHours() * 60 + d.getMinutes(), [rise, set] = sunMinutes(d), on = m < rise || m >= set;
-  document.documentElement.classList.toggle("night", on);
-  document.querySelector('meta[name="theme-color"]').content = "#000000";
+  const d = new Date(), m = d.getHours() * 60 + d.getMinutes(), [rise, set] = sunMinutes(d), mode = store.get("reedly.theme", "auto");
+  const night = mode === "night" || (mode === "auto" && (m < rise || m >= set));
+  document.documentElement.classList.toggle("night", night);
+  document.documentElement.classList.toggle("day", !night);
+  document.querySelector('meta[name="theme-color"]').content = night ? "#000000" : "#FFFFFF";
 }
 nightBar(); setInterval(nightBar, 60000);
 
