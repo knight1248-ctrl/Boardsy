@@ -932,7 +932,7 @@ function shuffle(a) { for (let i = a.length - 1; i > 0; i--) { const j = Math.fl
 function startFeed() {
   const my = ++token;
   const sources = shuffle([...blogs.map(b => makeSource(b, false)), ...subs.map(r => makeSource("r/" + r, false, r)), ...(discover ? found.map(b => makeSource(b, true)) : [])]);
-  feed = { sources, count: 0, my };
+  feed = { sources, count: 0, my }; window.__f = feed; window.__more = more; window.__ld = () => loading;
   savedKeys().then(ks => { if (ks.length && feed?.my === my) feed.sources.push(makeSaved()); }).catch(() => {});
   for (const x of sources) if (!stat.has(x.blog)) mark(x.blog, groupOf(x), "wait");
   if (useArena && arena.boards.length && Date.now() - arena.at < 7 * 864e5) for (const q of arenaQ) if (!stat.has("search: " + q)) mark("search: " + q, "Are.na search", "ok", { msg: "saved from earlier" });
@@ -941,6 +941,7 @@ function startFeed() {
   if (useArena) arenaBoards().then(bs => { if (feed?.my === my) for (const b of bs) { const x = makeArena(b); feed.sources.push(x); mark(x.blog, "Are.na boards", "wait"); } });
   queued.clear();
   els.feed.innerHTML = '<div class="note" id="loadingNote"><div>Loading photos…<pre id="status"></pre></div></div>'; els.feed.scrollTop = 0;
+  toLoad(feed, 12).forEach(fill);   // start many sources at once, so the first cards already come from all over
   more(8);
 }
 // Your blogs come up about 6 times in 7; blogs found through reblogs the rest of the time.
@@ -955,7 +956,14 @@ function pickReady(f, avoid) {
   const r = Math.random();
   if (saved.length && Math.random() < 0.15) return saved[0];
   const pool = boards.length && (r < 0.16 || (!mine.length && !theirs.length && !ext.length)) ? boards : ext.length && ((r >= 0.16 && r < 0.32) || (!mine.length && !theirs.length)) ? ext : theirs.length && (r < 0.42 || !mine.length) ? theirs : mine.length ? mine : ext.length ? ext : boards;
-  return pool.length ? wpick(pool) : undefined;
+  return pool.length ? fairPick(pool) : undefined;
+}
+// Like wpick, but a source that already had cards this session is picked less, so more sources get a turn.
+function fairPick(pool) {
+  const w = s => weight(s) / (1 + 3 * (s.shown || 0)) ** 2;
+  let r = Math.random() * pool.reduce((a, s) => a + w(s), 0);
+  for (const s of pool) if ((r -= w(s)) <= 0) return s;
+  return pool[pool.length - 1];
 }
 function toLoad(f, n) {
   const now = Date.now(), empty = f.sources.filter(s => !s.buf.length && !s.busy && live(s) && s.retryAt <= now);
@@ -971,11 +979,16 @@ async function more(n) {
   if (loading || !feed) return; loading = true;
   const f = feed; let added = 0, tries = 0;
   while (added < n && f.my === token) {
-    const live_ = f.sources.filter(x => live(x)).length, gap = Math.max(0, Math.min(5, live_ - 2));
+    let readySrc = f.sources.filter(x => x.buf.length).length;
+    if (readySrc < 8 && tries < 6) {   // only a few sources have photos yet: give a couple more a moment to arrive
+      const waiting = f.sources.filter(x => x.busy), batch = waiting.length ? waiting : toLoad(f, 4);
+      if (batch.length) { tries++; await Promise.race([...batch.map(x => x.busy ? new Promise(r => { const t = setInterval(() => { if (!x.busy) { clearInterval(t); r(); } }, 100); }) : fill(x)), new Promise(r => setTimeout(r, 900))]); readySrc = f.sources.filter(x => x.buf.length).length; }
+    }
+    const gap = Math.max(0, Math.min(10, readySrc - 2));
     let s = pickReady(f, recentSrc.slice(-gap));
     if (!s) {
       // Every ready photo is from a source we just showed: load others first, rather than repeat it.
-      const batch = toLoad(f, 4);
+      const batch = toLoad(f, 6);
       if (batch.length && ++tries <= 12) { await Promise.race(batch.map(fill)); continue; }
       if (!batch.length && f.sources.some(x => x.busy) && ++tries <= 12) { await new Promise(r => setTimeout(r, 300)); continue; }
       s = pickReady(f); if (!s) break;
@@ -983,9 +996,14 @@ async function more(n) {
     // Take one of the next few in that source's line, so photos from one post don't come back to back.
     const i = Math.floor(Math.random() * Math.min(5, s.buf.length));
     addCard(s.buf.splice(i, 1)[0]); added++;
-    recentSrc.push(s); if (recentSrc.length > 8) recentSrc.shift();
+    s.shown = (s.shown || 0) + 1;
+    recentSrc.push(s); if (recentSrc.length > 12) recentSrc.shift();
   }
-  if (f.my === token && ready(f) < 40) toLoad(f, 3).forEach(fill);   // stay ahead in the background
+  if (f.my === token) {   // stay ahead in the background, with photos waiting from many sources at once
+    // Aim for 24 sources with photos waiting, plus one more for each source already shown 3 times, so new ones keep coming in.
+    const readySrc = f.sources.filter(x => (x.buf.length && (x.shown || 0) < 3) || x.busy).length;
+    if (readySrc < 24 || ready(f) < 40) toLoad(f, Math.max(3, Math.min(6, 24 - readySrc))).forEach(fill);
+  }
   if (f.my === token && !f.count) { els.feed.innerHTML = '<div class="note" id="emptyNote"><div>No new photos yet. Reedly keeps trying…<pre id="status"></pre></div></div>'; note("page: " + location.protocol + "//" + location.host); }
   loading = false;
   const t = document.getElementById("tail");   // still at the end card: keep going
