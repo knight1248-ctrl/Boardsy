@@ -889,10 +889,15 @@ function nextStart(src) {
   return p * 20;
 }
 function failed(src, e) {
+  // A found blog that has never loaded and fails is often gone or private: skip it for now, and don't count it as "Tumblr is busy".
+  if (src.isFound && !src.okOnce && !src.sub) {
+    src.dead = true; mark(src.blog, groupOf(src), "bad", { msg: e.message + " (skipped for now)" });
+    note(src.blog + ": " + e.message + ", skipped for now"); return;
+  }
   if (!src.arena && !src.ext && !src.saved) {
     const now = Date.now(); recentFails.push(now); while (recentFails.length && recentFails[0] < now - 20000) recentFails.shift();
     if (recentFails.length >= 5 || now < tumblrPause) {   // many at once: Tumblr is busy, not these blogs
-      if (now >= tumblrPause) { tumblrPause = now + 45000; note("Tumblr is busy, pausing 45 s"); }
+      if (now >= tumblrPause) { tumblrPause = now + 20000; note("Tumblr is busy, pausing 20 s"); }
       src.retryAt = tumblrPause + Math.random() * 15000; mark(src.blog, groupOf(src), "busy", { msg: "retrying" }); return;
     }
   }
@@ -936,7 +941,7 @@ async function fill(src) {
     if (!d.posts?.length) src.dead = true;
     note(src.blog + ": " + (d.posts?.length ?? 0) + " posts, " + fresh + " new photos");
     mark(src.blog, groupOf(src), "ok", { photos: (r0?.photos || 0) + fresh, msg: "" });
-    src.fails = 0;
+    src.fails = 0; src.okOnce = true;
   } catch (e) { failed(src, e); }
   src.busy = false;
 }
@@ -980,7 +985,8 @@ function startFeed() {
   if (useArena) arenaBoards().then(bs => { if (feed?.my === my) for (const b of bs) { const x = makeArena(b); feed.sources.push(x); mark(x.blog, "Are.na boards", "wait"); } });
   queued.clear();
   els.feed.innerHTML = '<div class="note" id="loadingNote"><div>Loading photos…<pre id="status"></pre></div></div>'; els.feed.scrollTop = 0;
-  toLoad(feed, 12).forEach(fill);   // start many sources at once, so the first cards already come from all over
+  // Start many sources at once: your blogs, boards and feeds first (they answer fast), then found blogs.
+  { const f0 = feed, first = toLoad({ sources: f0.sources.filter(s => !s.isFound) }, 8), more_ = toLoad({ sources: f0.sources.filter(s => s.isFound) }, 4); [...first, ...more_].forEach(fill); }
   more(8);
 }
 // Your blogs come up about 6 times in 7; blogs found through reblogs the rest of the time.
@@ -1019,7 +1025,7 @@ async function more(n) {
   const f = feed; let added = 0, tries = 0;
   while (added < n && f.my === token) {
     let readySrc = f.sources.filter(x => x.buf.length).length;
-    if (readySrc < 8 && tries < 6) {   // only a few sources have photos yet: give a couple more a moment to arrive
+    if (readySrc < 8 && tries < 6 && f.count >= 8) {   // only a few sources have photos yet: give a couple more a moment to arrive
       const waiting = f.sources.filter(x => x.busy), batch = waiting.length ? waiting : toLoad(f, 4);
       if (batch.length) { tries++; await Promise.race([...batch.map(x => x.busy ? new Promise(r => { const t = setInterval(() => { if (!x.busy) { clearInterval(t); r(); } }, 100); }) : fill(x)), new Promise(r => setTimeout(r, 900))]); readySrc = f.sources.filter(x => x.buf.length).length; }
     }
@@ -1084,7 +1090,7 @@ els.feed.addEventListener("scroll", () => { if (els.feed.clientHeight === h0) at
 new ResizeObserver(() => { const h = els.feed.clientHeight, c = cols(); if (h && (h !== h0 || c !== c0)) { h0 = h; c0 = c; els.feed.scrollTo({ top: Math.floor(at / c) * h, behavior: "instant" }); } }).observe(els.feed);
 // Load more when within 4 cards of the end, and at once if the end card shows.
 // If nothing came through at first (Tumblr busy, weak signal), keep trying quietly until photos arrive.
-setInterval(() => { if (feed && !feed.count && !loading && Date.now() >= tumblrPause) { for (const x of feed.sources) if (!x.isFound && !x.ext && !x.arena) x.retryAt = 0; more(8); } }, 4000);
+setInterval(() => { if (feed && !feed.count && !loading && Date.now() >= tumblrPause) { for (const x of feed.sources) if (!x.ext && !x.arena) x.retryAt = 0; more(8); } }, 4000);
 const tailWatch = new IntersectionObserver(es => { if (es.some(e => e.isIntersecting)) more(8); }, { root: els.feed, threshold: 0.3 });
 new MutationObserver(() => { const t = document.getElementById("tail"); if (t && !t.dataset.w) { t.dataset.w = 1; tailWatch.observe(t); } }).observe(els.feed, { childList: true });
 els.feed.addEventListener("scroll", () => { autoRuns = 0; const left = els.feed.scrollHeight - els.feed.scrollTop - els.feed.clientHeight; if (left < els.feed.clientHeight * 4) more(8); }, { passive: true });
