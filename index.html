@@ -1199,10 +1199,13 @@ function showView(v) {
   setBar(true);
 }
 // Home: back to the photos, from the top, with a fresh feed.
+// One tap on Home goes back to the feed right where you were. Two quick taps start a fresh feed.
+let homeTapAt = 0;
 function goHome() {
+  const now = Date.now(), twice = now - homeTapAt < 400; homeTapAt = twice ? 0 : now;
   showView("feed"); els.sheet.classList.remove("open"); document.getElementById("manage").setAttribute("aria-pressed", "false");
   if (!viewer.hidden) history.back();
-  at = 0; startFeed();
+  if (twice) { at = 0; startFeed(); toast("Fresh feed"); }
 }
 document.getElementById("home").onclick = goHome;
 document.querySelector(".bar h1").onclick = goHome;
