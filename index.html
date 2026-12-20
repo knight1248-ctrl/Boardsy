@@ -348,6 +348,18 @@ html.gold .pchip[aria-pressed=true],html.gold #pickGo{background:#C9A24E;border-
 html.gold #pickGo:disabled{background:#3a3222;color:#8a7d60}
 html.gold .pfoot{border-top-color:rgba(212,180,106,.2)}
 html.gold .tab:focus-visible,html.gold .icon:focus-visible{outline-color:var(--tif)}
+/* ---- Solid background and top bar: pure white by day, pure black at night. The Reedly name wears the theme's color. ---- */
+html.day,html.gold.day{--bg:#FFFFFF;background:#FFFFFF}
+html.night,html.gold.night{--bg:#000000;background:#000000}
+header,html.day header{background:var(--bg)!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important;box-shadow:none!important}
+html.day header{box-shadow:0 1px 0 rgba(0,0,0,.07)!important}
+.slide{padding-top:calc(env(safe-area-inset-top) + var(--bar) + 4px)}
+body.full .slide{padding-top:calc(env(safe-area-inset-top) + 6px)}
+.card .meta,body.full .card .meta{top:10px}.heartMark,body.full .heartMark{top:9px}
+.bar h1{color:#81D8D0}
+html.day .bar h1{color:#2FA9A0}
+html.gold .bar h1{color:#D4B46A}
+html.gold.day .bar h1{color:#B08A35}
 </style>
 <script>try { if (JSON.parse(localStorage.getItem("reedly.palette")) === "gold") document.documentElement.classList.add("gold"); } catch (e) {}</script>
 </head>
