@@ -401,6 +401,10 @@ html.gold #splash b{color:#D4B46A}
   #tabBlob{height:38px;border-radius:19px}
   #svBar{bottom:calc(env(safe-area-inset-bottom) + 70px)}
 }
+/* ---- The nav floats above the Blogs sheet ---- */
+#tabs{z-index:10}
+#sheet .panel{padding-bottom:calc(env(safe-area-inset-bottom) + var(--nav) + 18px)}
+@media (min-aspect-ratio:3/4) and (min-width:600px) and (min-height:500px){ #sheet .panel{padding-bottom:calc(env(safe-area-inset-bottom) + 18px);padding-right:84px} }
 </style>
 <script>try { if (JSON.parse(localStorage.getItem("reedly.palette")) === "gold") document.documentElement.classList.add("gold"); } catch (e) {}</script>
 </head>
@@ -1203,7 +1207,7 @@ function showView(v) {
 let homeTapAt = 0;
 function goHome() {
   const now = Date.now(), twice = now - homeTapAt < 400; homeTapAt = twice ? 0 : now;
-  showView("feed"); els.sheet.classList.remove("open"); document.getElementById("manage").setAttribute("aria-pressed", "false");
+  showView("feed"); closeSheet();
   if (!viewer.hidden) history.back();
   if (twice) { at = 0; startFeed(); toast("Fresh feed"); }
 }
@@ -1290,8 +1294,22 @@ document.getElementById("addForm").onsubmit = e => {
 document.getElementById("interestsBtn").onclick = () => { els.sheet.classList.remove("open"); document.getElementById("manage").setAttribute("aria-pressed", "false"); openPicker(true); };
 document.getElementById("importBtn").onclick = () => document.getElementById("importFile").click();
 document.getElementById("importFile").onchange = e => { const fs = [...e.target.files]; e.target.value = ""; if (fs.length) importShots(fs); };
-document.getElementById("manage").onclick = () => { drawSaved(); drawList(); els.sheet.classList.add("open"); document.getElementById("manage").setAttribute("aria-pressed", "true"); };
-document.getElementById("done").onclick = () => { els.sheet.classList.remove("open"); document.getElementById("manage").setAttribute("aria-pressed", "false"); startFeed(); };
+// The Blogs sheet: the nav stays on top of it, and closing it only restarts the feed if your sources changed.
+const SOURCE_KEYS = ["reedly.blogs", "reedly.links", "reedly.blocked", "reedly.interests", "reedly.arenaQ", "reedly.allowArt", "reedly.arenaHidden", "reedly.discover", "reedly.helper"];
+const sourcesNow = () => JSON.stringify(SOURCE_KEYS.map(k => localStorage.getItem(k)));
+let sheetKey = "";
+function closeSheet() {
+  if (!els.sheet.classList.contains("open")) return;
+  els.sheet.classList.remove("open"); document.getElementById("manage").setAttribute("aria-pressed", "false");
+  if (sourcesNow() !== sheetKey) startFeed();
+}
+document.getElementById("manage").onclick = () => {
+  if (els.sheet.classList.contains("open")) { closeSheet(); return; }
+  sheetKey = sourcesNow(); drawSaved(); drawList(); els.sheet.classList.add("open"); document.getElementById("manage").setAttribute("aria-pressed", "true");
+};
+document.getElementById("done").onclick = closeSheet;
+// Any other tab closes the sheet first, then does its own thing.
+document.getElementById("tabs").addEventListener("click", e => { const t = e.target.closest(".tab"); if (t && t.id !== "manage") closeSheet(); }, true);
 els.sheet.onclick = e => { if (e.target === els.sheet) document.getElementById("done").click(); };
 
 
@@ -2657,7 +2675,7 @@ nightBar(); setInterval(nightBar, 60000);
 
 // ---- Glass nav: the bubble slides to the tab you're on, and on Chrome the edge of the pill bends the photo behind it ----
 function placeBlob() {
-  const nav = document.getElementById("tabs"), on = nav.querySelector('.tab[aria-pressed="true"]'), blob = document.getElementById("tabBlob");
+  const nav = document.getElementById("tabs"), on = nav.querySelector('#manage[aria-pressed="true"]') || nav.querySelector('.tab[aria-pressed="true"]'), blob = document.getElementById("tabBlob");
   if (!on) { blob.style.opacity = 0; return; }
   blob.style.opacity = 1; blob.style.width = on.offsetWidth + "px"; blob.style.height = on.offsetHeight + "px";
   const nr = nav.getBoundingClientRect(), tr = on.getBoundingClientRect();
