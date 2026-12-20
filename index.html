@@ -1208,7 +1208,7 @@ function goHome() {
   if (twice) { at = 0; startFeed(); toast("Fresh feed"); }
 }
 document.getElementById("home").onclick = goHome;
-document.querySelector(".bar h1").onclick = goHome;
+document.querySelector(".bar h1").onclick = () => { homeTapAt = Date.now(); goHome(); };   // the name in the top bar refreshes on one tap
 document.getElementById("addTop").onclick = () => { showView("saved"); document.getElementById("importFile").click(); };
 document.getElementById("statusBtn").onclick = () => showView(view === "status" ? "feed" : "status");
 document.getElementById("favBtn").onclick = () => showView(view === "favs" ? "feed" : "favs");
