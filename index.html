@@ -300,7 +300,7 @@ html.lens #tabs{-webkit-backdrop-filter:url(#lens) saturate(1.8);backdrop-filter
 #tabs{position:fixed;overflow:hidden}
 .tab{position:relative;z-index:1}
 .tab[aria-pressed=true],html.night .tab[aria-pressed=true],html.day .tab[aria-pressed=true]{background:none}
-#tabBlob{position:absolute;top:6px;left:0;height:48px;border-radius:24px;background:rgba(129,216,208,.22);border:1px solid rgba(129,216,208,.35);box-shadow:inset 0 1px 0 rgba(255,255,255,.25);transition:transform .38s cubic-bezier(.3,1.35,.5,1),width .38s cubic-bezier(.3,1.35,.5,1);pointer-events:none}
+#tabBlob{position:absolute;top:0;left:0;height:48px;border-radius:24px;background:rgba(129,216,208,.22);border:1px solid rgba(129,216,208,.35);box-shadow:inset 0 1px 0 rgba(255,255,255,.25);transition:transform .38s cubic-bezier(.3,1.35,.5,1),width .38s cubic-bezier(.3,1.35,.5,1),height .38s;pointer-events:none}
 html.day #tabBlob{background:rgba(129,216,208,.42);border-color:rgba(11,59,56,.12);box-shadow:inset 0 1px 0 rgba(255,255,255,.9)}
 .card .meta{top:calc(env(safe-area-inset-top) + var(--bar) + 10px);left:auto;right:12px;height:28px;padding:0 12px;border-radius:14px;align-items:center;background:var(--glass);border:1px solid var(--rim);box-shadow:inset 0 1px 0 var(--shine);text-shadow:none;color:var(--glassSoft)!important;transition:top .25s ease}
 .card .meta b{color:var(--glassInk)!important;max-width:55vw}
@@ -360,6 +360,23 @@ body.full .slide{padding-top:calc(env(safe-area-inset-top) + 6px)}
 html.day .bar h1{color:#2FA9A0}
 html.gold .bar h1{color:#D4B46A}
 html.gold.day .bar h1{color:#B08A35}
+/* ---- Open Fold: the nav moves to the right edge as small glass capsules, like the reference ---- */
+.tgrp{display:contents}
+@media (min-aspect-ratio:3/4) and (min-width:600px) and (min-height:500px){
+  #tabs,html.lens #tabs{left:auto;right:max(10px,env(safe-area-inset-right));top:50%;bottom:auto;margin:0;width:auto;height:auto;transform:translateY(-50%);flex-direction:column;align-items:center;gap:12px;padding:0;background:none;border:0;box-shadow:none;-webkit-backdrop-filter:none;backdrop-filter:none;overflow:visible}
+  html.day #tabs{box-shadow:none}
+  .tgrp{display:flex;flex-direction:column;gap:4px;padding:5px;border-radius:28px;background:var(--glass);border:1px solid var(--rim);box-shadow:inset 0 1px 0 var(--shine),0 8px 26px rgba(0,0,0,.3);-webkit-backdrop-filter:blur(22px) saturate(1.8);backdrop-filter:blur(22px) saturate(1.8)}
+  html.day .tgrp{box-shadow:inset 0 1px 0 var(--shine),0 8px 26px rgba(0,0,0,.14)}
+  .tab{flex:none;width:46px;height:46px;border-radius:23px}
+  .tab svg{width:25px!important;height:25px!important}
+  .tab.me svg.rmark{width:25px;height:25px}
+  #tabBlob{top:0;height:46px;border-radius:23px;z-index:3;background:rgba(129,216,208,.16)}
+  html.gold #tabBlob{background:rgba(201,162,78,.14)}
+  #feed{padding-right:72px!important}
+  #favView,#savedView,#testView,#statusView{padding-right:calc(max(10px,env(safe-area-inset-right)) + 70px);padding-bottom:calc(env(safe-area-inset-bottom) + 20px)}
+  #toast{bottom:calc(env(safe-area-inset-bottom) + 20px)}
+  #svBar{bottom:calc(env(safe-area-inset-bottom) + 16px)}
+}
 </style>
 <script>try { if (JSON.parse(localStorage.getItem("reedly.palette")) === "gold") document.documentElement.classList.add("gold"); } catch (e) {}</script>
 </head>
@@ -444,11 +461,15 @@ html.gold.day .bar h1{color:#B08A35}
   <feDisplacementMap in="soft" in2="map" scale="34" xChannelSelector="R" yChannelSelector="G"/>
 </filter></svg>
 <nav id="tabs" aria-label="Reedly"><span id="tabBlob" aria-hidden="true"></span>
+  <div class="tgrp">
   <button class="tab" id="home" aria-label="Home" aria-pressed="true"><svg viewBox="0 0 24 24"><path d="M4 12 12 5l8 7M8 19h8"/></svg></button>
+  </div><div class="tgrp">
   <button class="tab" id="savedBtn" aria-label="Saved photos" aria-pressed="false"><svg viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="8.5" rx="2.5"/><path d="M6.5 8h11M8.5 5h7"/></svg></button>
   <button class="tab" id="testBtn" aria-label="Test sources" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M9.5 4h5M10.5 4v5.5L6 18.3c-.4.8.2 1.7 1.1 1.7h9.8c.9 0 1.5-.9 1.1-1.7L13.5 9.5V4M8.2 15h7.6"/></svg></button>
   <button class="tab" id="statusBtn" aria-label="Status" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M6 19v-5M12 19V6M18 19v-8"/></svg></button>
+  </div><div class="tgrp">
   <button class="tab me" id="manage" aria-label="Blogs" aria-pressed="false"><svg class="rmark" viewBox="0 0 24 24" aria-hidden="true"><text x="12" y="18.2" text-anchor="middle">R</text></svg></button>
+  </div>
 </nav>
 <main id="feed"><div class="note"><div>Loading photos…<pre id="status"></pre></div></div></main>
 
@@ -2539,7 +2560,9 @@ nightBar(); setInterval(nightBar, 60000);
 function placeBlob() {
   const nav = document.getElementById("tabs"), on = nav.querySelector('.tab[aria-pressed="true"]'), blob = document.getElementById("tabBlob");
   if (!on) { blob.style.opacity = 0; return; }
-  blob.style.opacity = 1; blob.style.width = on.offsetWidth + "px"; blob.style.transform = "translateX(" + on.offsetLeft + "px)";
+  blob.style.opacity = 1; blob.style.width = on.offsetWidth + "px"; blob.style.height = on.offsetHeight + "px";
+  const nr = nav.getBoundingClientRect(), tr = on.getBoundingClientRect();
+  blob.style.transform = "translate(" + (tr.left - nr.left - nav.clientLeft) + "px," + (tr.top - nr.top - nav.clientTop) + "px)";
 }
 new MutationObserver(placeBlob).observe(document.getElementById("tabs"), { subtree: true, attributes: true, attributeFilter: ["aria-pressed"] });
 function makeLens() {
