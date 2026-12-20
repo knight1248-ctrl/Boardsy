@@ -322,7 +322,34 @@ html.day #svBar button{background:rgba(0,0,0,.07);color:#161616}
 #home[aria-pressed=true] svg{fill:none!important}
 .tab.me svg.rmark{width:28px;height:28px;stroke:none;outline:none!important}
 .rmark text{font:400 20px Georgia,"Times New Roman",serif;fill:currentColor}
+/* ---- Gold colors: ivory and gold by day, black and gold at night. Chosen in the Blogs sheet next to Tiffany. ---- */
+html.gold{--tif:#C9A24E;--onTif:#14110A;--navInk:#D4B46A;--bg:#0E0D0B;--card:#1C1A16;--ink:#F3EDE0;--soft:#B5AC99;--glass:rgba(14,12,9,.46);--glassStrong:rgba(18,16,12,.78);--rim:rgba(212,180,106,.26);--glassSoft:rgba(243,237,224,.8);background:#0E0D0B}
+html.gold.day{--tif:#B8953F;--onTif:#FFFDF8;--navInk:#9A7A2E;--bg:#F7F3EA;--card:#E5DCCB;--ink:#1A1712;--soft:#6B6252;--glass:rgba(255,253,248,.58);--glassStrong:rgba(255,253,248,.84);--rim:rgba(230,211,163,.9);--shine:rgba(255,255,255,.9);--glassInk:#1A1712;--glassSoft:#5d5446;background:#F7F3EA}
+html.gold #tabBlob{background:rgba(201,162,78,.18);border-color:rgba(201,162,78,.45);box-shadow:inset 0 1px 0 rgba(255,240,200,.18)}
+html.gold.day #tabBlob{background:rgba(184,149,63,.16);border-color:rgba(184,149,63,.45);box-shadow:inset 0 1px 0 rgba(255,255,255,.9)}
+html.gold .card .meta,html.gold .heartMark{border-color:var(--rim)}
+html.gold.day .chip,html.gold.day .row button,html.gold.day .theme3 button,html.gold.day .bchips button{border-color:#D9C48E}
+html.gold .row button,html.gold .theme3 button,html.gold .chip{border-color:rgba(212,180,106,.4)}
+html.gold.day .bacts button,html.gold.day .svbtns button,html.gold.day #svSelBtn,html.gold.day .svic,html.gold.day .tacts button,html.gold.day #svZip,html.gold.day #svOut,html.gold.day #svDups{background:#EFE7D6!important;color:#1A1712!important}
+html.gold .bacts button,html.gold .svbtns button,html.gold #svSelBtn,html.gold .svic,html.gold .tacts button,html.gold #svZip,html.gold #svOut,html.gold #svDups{background:#26231D;color:#F3EDE0}
+html.gold .svbtns button:first-child,html.gold .bacts button:first-child,html.gold #svAddBtn,html.gold .tacts .tadd,html.gold.day .svbtns button:first-child,html.gold.day .bacts button:first-child,html.gold.day #svAddBtn,html.gold.day .tacts .tadd{background:var(--tif)!important;color:var(--onTif)!important}
+html.gold .tcard,html.gold #svParts,html.gold #svCheck,html.gold .sum div{background:#1A1814}
+html.gold.day .tcard,html.gold.day #svParts,html.gold.day #svCheck,html.gold.day .sum div{background:#FFFDF8}
+html.gold .tform input,html.gold .add input{background:#17150F;color:#F3EDE0;border:1px solid rgba(212,180,106,.3)}
+html.gold.day .tform input,html.gold.day .add input{background:#FFFDF8;color:#1A1712;border:1.5px solid #E3D4AE}
+html.gold #updBar button,html.gold #svBar #svMove{background:var(--tif);color:var(--onTif)}
+html.gold .afeat svg{stroke:var(--tif);background:rgba(201,162,78,.16)}
+html.gold .alead{color:var(--soft)}
+html.gold #splash,html.gold #picker{background:#0E0D0B}
+html.gold #splash b,html.gold #picker h2,html.gold .pclose{color:#D4B46A}
+html.gold #splash i,html.gold #picker p{color:#CFC3A6}
+html.gold .pchip{border-color:rgba(212,180,106,.4);color:#F3EDE0}
+html.gold .pchip[aria-pressed=true],html.gold #pickGo{background:#C9A24E;border-color:#C9A24E;color:#14110A}
+html.gold #pickGo:disabled{background:#3a3222;color:#8a7d60}
+html.gold .pfoot{border-top-color:rgba(212,180,106,.2)}
+html.gold .tab:focus-visible,html.gold .icon:focus-visible{outline-color:var(--tif)}
 </style>
+<script>try { if (JSON.parse(localStorage.getItem("reedly.palette")) === "gold") document.documentElement.classList.add("gold"); } catch (e) {}</script>
 </head>
 <body>
 <div id="splash" aria-hidden="true"><svg viewBox="0 0 64 64"><circle cx="32" cy="32" r="22" fill="none" stroke="#E6C88A" stroke-width="0.9"/><circle cx="32" cy="32" r="19.8" fill="none" stroke="#81D8D0" stroke-width="0.5"/><text x="32" y="32" dy="0.35em" text-anchor="middle" font-family="Georgia,'Times New Roman',FreeSerif,serif" font-size="29" fill="#81D8D0">R</text></svg><b>Reedly</b><i>A picture-first feed of what you love</i></div>
@@ -1095,7 +1122,11 @@ function drawList() {
   { const r = document.createElement("div"); r.className = "row"; const t = document.createElement("span"); t.textContent = "Look"; const g = document.createElement("div"); g.className = "theme3";
     const mode = store.get("reedly.theme", "auto");
     for (const [v, label] of [["auto", "Auto"], ["day", "Day"], ["night", "Night"]]) { const b = document.createElement("button"); b.textContent = label; b.setAttribute("aria-pressed", mode === v); b.onclick = () => { store.set("reedly.theme", v); nightBar(); drawList(); }; g.append(b); }
-    els.list.append(head("Day and night"), r); r.append(t, g);
+    const r2 = document.createElement("div"); r2.className = "row"; const t2 = document.createElement("span"); t2.textContent = "Colors"; const g2 = document.createElement("div"); g2.className = "theme3";
+    const pal = store.get("reedly.palette", "tiffany");
+    for (const [v, label] of [["tiffany", "Tiffany"], ["gold", "Gold"]]) { const b = document.createElement("button"); b.textContent = label; b.setAttribute("aria-pressed", pal === v); b.onclick = () => { store.set("reedly.palette", v); nightBar(); drawList(); }; g2.append(b); }
+    r2.append(t2, g2);
+    els.list.append(head("Day and night"), r2, r); r.append(t, g);
     const n = document.createElement("p"); n.className = "syncnote"; n.textContent = mode === "auto" ? "Light from sunrise, dark after sunset." : mode === "day" ? "Always light." : "Always dark."; els.list.append(n); }
   syncRows(head, row);
   if (links.length) {
@@ -1317,7 +1348,7 @@ document.getElementById("restoreFile").onchange = async e => {
 // Each phone keeps a time for every setting it changes; when two phones differ, the newer change wins.
 // Hearts are matched one by one, and a removed heart is remembered, so it doesn't come back from the other phone.
 const SYNC_KEYS = ["reedly.boards", "reedly.blogs", "reedly.links", "reedly.found2", "reedly.blocked", "reedly.interests", "reedly.arenaQ", "reedly.allowArt",
-  "reedly.arenaHidden", "reedly.love", "reedly.likedTags", "reedly.cats", "reedly.trial", "reedly.discover", "reedly.theme", "reedly.hearts", "reedly.seen"];
+  "reedly.arenaHidden", "reedly.love", "reedly.likedTags", "reedly.cats", "reedly.trial", "reedly.discover", "reedly.theme", "reedly.palette", "reedly.hearts", "reedly.seen"];
 let syncId = store.get("reedly.syncId", null), syncMod = store.get("reedly.syncMod", {}), syncGone = store.get("reedly.syncGone", {});
 let syncApplying = false, syncT = 0, syncBusy = false, syncLast = 0, syncDirty = false, syncNote = "";
 const syncUrl = () => helper.replace(/\/+$/, "") + "/sync/" + syncId;
@@ -2466,9 +2497,11 @@ function sunMinutes(d) {
 function nightBar() {
   const d = new Date(), m = d.getHours() * 60 + d.getMinutes(), [rise, set] = sunMinutes(d), mode = store.get("reedly.theme", "auto");
   const night = mode === "night" || (mode === "auto" && (m < rise || m >= set));
+  const gold = store.get("reedly.palette", "tiffany") === "gold";
   document.documentElement.classList.toggle("night", night);
   document.documentElement.classList.toggle("day", !night);
-  document.querySelector('meta[name="theme-color"]').content = night ? "#000000" : "#FFFFFF";
+  document.documentElement.classList.toggle("gold", gold);
+  document.querySelector('meta[name="theme-color"]').content = night ? (gold ? "#0E0D0B" : "#000000") : (gold ? "#FFFDF8" : "#FFFFFF");
 }
 nightBar(); setInterval(nightBar, 60000);
 
