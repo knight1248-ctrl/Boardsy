@@ -589,12 +589,17 @@ function wpick(pool) { let r = Math.random() * pool.reduce((a, s) => a + weight(
 const hash = s => { let h = 5381; for (let i = 0; i < s.length; i++) h = (h * 33 + s.charCodeAt(i)) | 0; return (h >>> 0).toString(36); };
 const keyOf = u => hash(u.replace(/^https:\/\/\d+\.media\.tumblr\.com\//, "").replace(/\/s\d+x\d+\/.*$/, ""));   // same photo at any size
 let viewed = store.get("reedly.seen", []);
+// Daily marks of how long the seen list was, so photos seen more than 60 days ago can be let go and show again.
+let seenMarks = store.get("reedly.seenMarks", []);   // [[length, time], ...]
+{ const cut = Date.now() - 60 * 864e5, old = seenMarks.filter(m => m[1] < cut).pop();
+  if (old && old[0] > 0) { viewed = viewed.slice(old[0]); seenMarks = seenMarks.filter(m => m[1] >= cut).map(m => [Math.max(0, m[0] - old[0]), m[1]]); store.set("reedly.seen", viewed); store.set("reedly.seenMarks", seenMarks); }
+  if (!seenMarks.length || Date.now() - seenMarks[seenMarks.length - 1][1] > 864e5) { seenMarks.push([viewed.length, Date.now()]); store.set("reedly.seenMarks", seenMarks); } }
 const viewedSet = new Set(viewed);
 let saveT = 0;
 function markSeen(k) {
   if (viewedSet.has(k)) return;
   viewedSet.add(k); viewed.push(k);
-  if (viewed.length > 40000) viewed = viewed.slice(-30000);
+  if (viewed.length > 40000) { const cut = viewed.length - 30000; viewed = viewed.slice(-30000); seenMarks = seenMarks.map(m => [Math.max(0, m[0] - cut), m[1]]); store.set("reedly.seenMarks", seenMarks); }
   clearTimeout(saveT); saveT = setTimeout(() => store.set("reedly.seen", viewed), 800);
 }
 
@@ -947,7 +952,7 @@ async function fill(src) {
       const t = textOf(p);
       if (NO.test(t)) continue;
       if (!ART_OK.has(src.blog) && (ART.test(t) || (src.isFound && ART_FOUND.test((p.tags || []).join(" "))))) { art++; continue; }
-      if (discover && feed && !src.isFound) for (const b of [p["reblogged-from-name"], p["reblogged-root-name"]]) addFound(b);
+      if (discover && feed && (!src.isFound || found.length < 350)) for (const b of [p["reblogged-from-name"], p["reblogged-root-name"]]) addFound(b);
       const its = postItems(p, src.blog, name, src.isFound);
       fresh += its.length;
       if (its.length && its[0].tags.some(t => top.has(t))) src.buf.unshift(...its); else src.buf.push(...its);
@@ -984,7 +989,7 @@ function addFound(b) {
   if (!b || !/^[a-z0-9-]+$/i.test(b) || BAD_NAME.test(b) || ART_NAME.test(b) || /deactivated/i.test(b)) return;
   b = b.toLowerCase();
   if (known().has(b)) return;
-  found = [...found, b].slice(-120); store.set("reedly.found2", found);
+  found = [...found, b].slice(-400); store.set("reedly.found2", found);
   feed?.sources.push(makeSource(b, true));
 }
 
@@ -1013,7 +1018,8 @@ const live = s => !s.dead && s.start < s.total;
 let recentSrc = [];
 // Every source with photos waiting gets a chance, so the 100 or so found blogs, boards and feeds share the feed with your own.
 // Your own blogs get a modest boost; sources shown a lot this session or recently wait their turn.
-const groupBoost = s => s.saved ? 0 : s.isFound ? 1 : s.arena ? 0.8 : s.ext ? 1 : 1.6;
+let tumblrThin = false;   // few Tumblr photos waiting: the big boards and feeds take more turns
+const groupBoost = s => s.saved ? 0 : s.isFound ? 1 : s.arena ? (tumblrThin ? 2.2 : 0.8) : s.ext ? (tumblrThin ? 2.2 : 1) : 1.6;
 function pickReady(f, avoid) {
   const has = s => s.buf.length && !(avoid && avoid.includes(s));
   const saved = f.sources.find(s => has(s) && s.saved);
@@ -1041,6 +1047,7 @@ async function more(n) {
   if (loading || !feed) return; loading = true;
   const f = feed; let added = 0, tries = 0;
   while (added < n && f.my === token) {
+    tumblrThin = f.sources.reduce((a, x) => a + (x.ext || x.arena || x.saved ? 0 : x.buf.length), 0) < 30;
     let readySrc = f.sources.filter(x => x.buf.length).length;
     if (readySrc < 8 && tries < 6 && f.count >= 8) {   // only a few sources have photos yet: give a couple more a moment to arrive
       const waiting = f.sources.filter(x => x.busy), batch = waiting.length ? waiting : toLoad(f, 4);
@@ -1499,7 +1506,7 @@ function mergeIn(r, first) {
     for (const k of ["reedly.blocked", "reedly.linksGone"]) if ((r.mod?.[k] || 0) > (syncMod[k] || 0) && k in r.data) { set(k, r.data[k]); syncMod[k] = r.mod[k]; }
     const blockedNow = new Set(g("reedly.blocked") || []), goneLinks = new Set(g("reedly.linksGone") || []);
     set("reedly.blogs", uni(g("reedly.blogs") ?? DEFAULT_BLOGS, r.data["reedly.blogs"]).filter(b => !blockedNow.has(b)));
-    set("reedly.found2", uni(g("reedly.found2"), r.data["reedly.found2"]).filter(b => !blockedNow.has(b)).slice(-250));
+    set("reedly.found2", uni(g("reedly.found2"), r.data["reedly.found2"]).filter(b => !blockedNow.has(b)).slice(-400));
     set("reedly.arenaQ", uni(g("reedly.arenaQ") ?? ARENA_Q, r.data["reedly.arenaQ"]));
     { const m = new Map(); for (const l of [...(g("reedly.links") || []), ...(r.data["reedly.links"] || [])]) if (!goneLinks.has(l.url) && !m.has(l.url)) m.set(l.url, l); set("reedly.links", [...m.values()]); }
     for (const k of SYNC_KEYS) {
