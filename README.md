@@ -2,7 +2,7 @@
 
 **A picture-first feed of what you love.**
 
-Open it on your phone: **https://knight1248-ctrl.github.io/Reedly/**
+Open it on your phone: **https://knight1248-ctrl.github.io/Boardsy/**
 In Chrome or Safari, use *Add to Home Screen* to install it like an app. Free, no account, no ads.
 
 ## What it can do
