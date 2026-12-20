@@ -518,7 +518,9 @@ const ADDED = [["reedly.added1", ["blogmoderne", "arrogant-elegant", "hellomybom
   // Luxury, tech and space (Dec 2026)
   ["reedly.added2", ["johnny-escobar", "srbm", "envyavenue", "theluxurious-lifestyle", "overclassy", "76seven", "imposingtrends", "stayfr-sh", "carbonandfiber",
     "billionairestatus", "dreamcardept", "angularity", "wellappointeddesk", "minimaldesks", "techhypezone",
-    "nasa", "cosmicvastness", "distant-traveller", "spacevortex", "into--the--cosmos", "8bitfuture", "hyperwave"]]];
+    "nasa", "cosmicvastness", "distant-traveller", "spacevortex", "into--the--cosmos", "8bitfuture", "hyperwave"]],
+  // Victoria's Secret (Dec 2026)
+  ["reedly.added3", ["hellomybombshells", "loveangelcandice", "candiceswanepoeldaily-blog", "spilt-laughter", "victoriassecret"]]];
 for (const [flag, list] of ADDED) if (!store.get(flag, false)) {
   const gone = new Set(store.get("reedly.blocked", []));
   blogs = [...list.filter(b => !blogs.includes(b) && !gone.has(b)), ...blogs];
