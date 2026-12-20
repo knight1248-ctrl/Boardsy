@@ -1415,7 +1415,7 @@ store.onset = (k, prev, v) => {
   syncMod[k] = now; localStorage.setItem("reedly.syncMod", JSON.stringify(syncMod));
   if (!syncId) return;
   syncDirty = true;
-  if (k !== "reedly.seen") { clearTimeout(syncT); syncT = setTimeout(() => syncNow(), 5000); }   // photos seen go along later, to stay inside the free plan
+  if (k !== "reedly.seen") { clearTimeout(syncT); syncT = setTimeout(() => syncNow(), 20000); }   // photos seen go along later, to stay inside the free plan
 };
 async function snapshot() {
   const data = {}; for (const k of SYNC_KEYS) { const v = store.get(k, null); if (v !== null) data[k] = v; }
@@ -1502,7 +1502,7 @@ let photoUp = store.get("reedly.photoUp", {});        // photo -> size already s
 let photoNeed = [], photoBusy = false, photoNote = "", photoErr = 0, photoRemote = new Map();
 const photoSyncOn = () => store.get("reedly.photoSync", true) && photoErr < 5;
 const photoUrl = k => helper.replace(/\/+$/, "") + "/photo/" + syncId + "/" + encodeURIComponent(k);
-PH.onchange = () => { if (!syncId) return; syncDirty = true; clearTimeout(syncT); syncT = setTimeout(() => syncNow(), 5000); };
+PH.onchange = () => { if (!syncId) return; syncDirty = true; clearTimeout(syncT); syncT = setTimeout(() => syncNow(), 20000); };
 async function mergePhotos(r) {
   if (!r.saved || !photoSyncOn()) return false;
   let changed = false;
