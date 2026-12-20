@@ -932,7 +932,7 @@ function shuffle(a) { for (let i = a.length - 1; i > 0; i--) { const j = Math.fl
 function startFeed() {
   const my = ++token;
   const sources = shuffle([...blogs.map(b => makeSource(b, false)), ...subs.map(r => makeSource("r/" + r, false, r)), ...(discover ? found.map(b => makeSource(b, true)) : [])]);
-  feed = { sources, count: 0, my }; window.__f = feed; window.__more = more; window.__ld = () => loading;
+  feed = { sources, count: 0, my };
   savedKeys().then(ks => { if (ks.length && feed?.my === my) feed.sources.push(makeSaved()); }).catch(() => {});
   for (const x of sources) if (!stat.has(x.blog)) mark(x.blog, groupOf(x), "wait");
   if (useArena && arena.boards.length && Date.now() - arena.at < 7 * 864e5) for (const q of arenaQ) if (!stat.has("search: " + q)) mark("search: " + q, "Are.na search", "ok", { msg: "saved from earlier" });
