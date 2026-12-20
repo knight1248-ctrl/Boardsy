@@ -405,6 +405,16 @@ html.gold #splash b{color:#D4B46A}
 #tabs{z-index:10}
 #sheet .panel{padding-bottom:calc(env(safe-area-inset-bottom) + var(--nav) + 18px)}
 @media (min-aspect-ratio:3/4) and (min-width:600px) and (min-height:500px){ #sheet .panel{padding-bottom:calc(env(safe-area-inset-bottom) + 18px);padding-right:84px} }
+/* ---- Clearer nav glass: light blur and tint so photos show through ---- */
+:root{--navGlass:rgba(18,22,26,.20)}html.day{--navGlass:rgba(255,255,255,.26)}html.gold{--navGlass:rgba(14,12,9,.22)}html.gold.day{--navGlass:rgba(255,253,248,.28)}
+#tabs{background:var(--navGlass);-webkit-backdrop-filter:blur(7px) saturate(1.5);backdrop-filter:blur(7px) saturate(1.5)}
+html.lens #tabs{-webkit-backdrop-filter:url(#lens) saturate(1.5);backdrop-filter:url(#lens) saturate(1.5)}
+.tab svg{filter:drop-shadow(0 1px 1.5px rgba(0,0,0,.45))}
+html.day .tab svg{filter:drop-shadow(0 0 1.5px rgba(255,255,255,.9))}
+@media (min-aspect-ratio:3/4) and (min-width:600px) and (min-height:500px){
+  #tabs,html.lens #tabs{background:none;-webkit-backdrop-filter:none;backdrop-filter:none}
+  .tgrp{background:var(--navGlass);-webkit-backdrop-filter:blur(7px) saturate(1.5);backdrop-filter:blur(7px) saturate(1.5)}
+}
 </style>
 <script>try { if (JSON.parse(localStorage.getItem("reedly.palette")) === "gold") document.documentElement.classList.add("gold"); } catch (e) {}</script>
 </head>
@@ -484,7 +494,7 @@ html.gold #splash b{color:#D4B46A}
 <div id="updBar" hidden role="status"><span id="updTxt">New version of Boardsy ready</span><button id="updGo">Refresh</button></div>
 <div id="toast" role="status" aria-live="polite"></div>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><filter id="lens" filterUnits="userSpaceOnUse" primitiveUnits="userSpaceOnUse" x="0" y="0" width="400" height="60" color-interpolation-filters="sRGB">
-  <feGaussianBlur in="SourceGraphic" stdDeviation="9" result="soft"/>
+  <feGaussianBlur in="SourceGraphic" stdDeviation="3" result="soft"/>
   <feImage id="lensMap" x="0" y="0" width="400" height="60" preserveAspectRatio="none" result="map"/>
   <feDisplacementMap in="soft" in2="map" scale="34" xChannelSelector="R" yChannelSelector="G"/>
 </filter></svg>
