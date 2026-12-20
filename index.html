@@ -541,6 +541,11 @@ let subs = [];   // Reddit blocks web apps from reading it, so it stays off
 let found = store.get("reedly.found2", []);       // blogs found through reblogs, same taste
 let blocked = store.get("reedly.blocked", []);   // blogs removed, never added back
 let discover = store.get("reedly.discover", true);
+if (!store.get("reedly.tidy2", false)) {   // blogs reported for adult posts
+  const bad = ["flores-de-mi-alma", "dominant88"];
+  found = found.filter(b => !bad.includes(b)); blocked = [...new Set([...blocked, ...bad])];
+  store.set("reedly.found2", found); store.set("reedly.blocked", blocked); store.set("reedly.tidy2", true);
+}
 if (!store.get("reedly.tidy1", false)) {
   const bad = /(nsfw|nud|naked|porn|xxx|sex|tits|boob|fuck|slut|lewd|horny|kink|fetish|onlyfan|bdsm|bondage|blunt|weed|stoner|420|crack|drug|unalive|suicid|selfharm|kill|death|dope|gif|deact|choking|victim|gore|blood|spicy)/i;
   const out = found.filter(b => bad.test(b)); found = found.filter(b => !bad.test(b)).slice(-120);
@@ -561,7 +566,7 @@ const NEVER = /(?!)/;
 const ART = allowArt ? NEVER : /\b(illustrations?|illustrators?|drawings?|doodles?|sketch(es|book)?|digital art|traditional art|watercolou?rs?|gouache|anime|manga|fan ?art|chibi|kawaii|cartoons?|comics?|webtoon|character design|my art|my oc|ocs?|procreate|artists on tumblr|art ?blog|pixel art|furry)\b/i;
 const ART_FOUND = allowArt ? NEVER : /\b(art|artwork|artist|painting)\b/i;
 const ART_NAME = allowArt ? NEVER : /(illust|drawing|draws|doodle|sketch|anime|manga|fanart|chibi|kawaii|comic|toon|-art$|^art-|artblog|pixel)/i;
-const BAD_NAME = /(nsfw|nud|naked|porn|xxx|sex|tits|titty|boob|fuck|cum|slut|thot|lewd|horny|kink|fetish|onlyfan|18|xxx|choking|victim|gore|blood|feral|demon|monster|hentai|spicy|bdsm|bondage|blunt|weed|stoner|420|crack|drug|unalive|suicid|selfharm|self-harm|kill|death|dope|gif|deact)/i;
+const BAD_NAME = /(nsfw|nud|naked|porn|xxx|sex|tits|titty|boob|fuck|cum|slut|thot|lewd|horny|kink|fetish|onlyfan|18|xxx|choking|victim|gore|blood|feral|demon|monster|hentai|spicy|bdsm|bondage|blunt|weed|stoner|420|crack|drug|unalive|suicid|selfharm|self-harm|kill|death|dope|gif|deact|dominant|submissive|erotic|sensual|mistress|obey|breed|milf|bimbo|stripper|topless|undress|seduc|naughty)/i;
 
 // ---- Hearts: photos you double-tapped, and what they teach Reedly about your taste ----
 let hearts = store.get("reedly.hearts", []);      // newest first: { k, img, url, blog, src, saved, at }
@@ -947,10 +952,10 @@ async function fill(src) {
     src.tried.add(src.start / 20);
     src.total = d["posts-total"] ?? 0;
     const name = d.tumblelog?.name || src.blog;
-    let fresh = 0, art = 0; const top = new Set(topTags(12));
+    let fresh = 0, art = 0, adult = 0; const top = new Set(topTags(12));
     for (const p of d.posts || []) {
       const t = textOf(p);
-      if (NO.test(t)) continue;
+      if (NO.test(t) || [p["reblogged-from-name"], p["reblogged-root-name"]].some(b => b && BAD_NAME.test(b) && !blogs.includes(b))) { adult++; continue; }
       if (!ART_OK.has(src.blog) && (ART.test(t) || (src.isFound && ART_FOUND.test((p.tags || []).join(" "))))) { art++; continue; }
       if (discover && feed && (!src.isFound || found.length < 350)) for (const b of [p["reblogged-from-name"], p["reblogged-root-name"]]) addFound(b);
       const its = postItems(p, src.blog, name, src.isFound);
@@ -959,6 +964,7 @@ async function fill(src) {
     }
     // A found blog that is mostly drawings is dropped for good.
     if (src.isFound && art >= 4 && art >= (d.posts?.length || 0) / 3) { dropFound(src, name); return; }
+    if (src.isFound && adult >= 2) { dropFound(src, name, "Adult posts, removed"); return; }
     src.start = nextStart(src);
     if (!d.posts?.length) src.dead = true;
     note(src.blog + ": " + (d.posts?.length ?? 0) + " posts, " + fresh + " new photos");
@@ -970,7 +976,10 @@ async function fill(src) {
 // The photos of one post, each as a feed item. Skips photos already seen or waiting.
 function postItems(p, srcId, name, isFound) {
   const tags = (p.tags || []).map(t => String(t).toLowerCase()).slice(0, 10), out = [];
+  // A post reblogged from an adult blog is skipped, whatever its own tags say.
+  if ([p["reblogged-from-name"], p["reblogged-root-name"]].some(b => b && BAD_NAME.test(b) && !blogs.includes(b))) return out;
   for (const img of photosOf(p)) {
+    if (isFound && /\.gif(\?|$)/i.test(img)) continue;   // GIFs from found blogs are skipped: that's where adult clips hide
     const k = keyOf(img);
     if (viewedSet.has(k) || queued.has(k)) continue;
     queued.add(k);
@@ -978,12 +987,12 @@ function postItems(p, srcId, name, isFound) {
   }
   return out;
 }
-function dropFound(src, name) {
+function dropFound(src, name, why) {
   src.dead = true; src.buf.length = 0; src.busy = false;
   found = found.filter(b => b !== src.blog); blocked = [...new Set([...blocked, src.blog])];
   store.set("reedly.found2", found); store.set("reedly.blocked", blocked);
   note(name + ": mostly drawings, removed");
-  mark(src.blog, groupOf(src), "bad", { msg: "Drawings, removed" });
+  mark(src.blog, groupOf(src), "bad", { msg: why || "Drawings, removed" });
 }
 function addFound(b) {
   if (!b || !/^[a-z0-9-]+$/i.test(b) || BAD_NAME.test(b) || ART_NAME.test(b) || /deactivated/i.test(b)) return;
