@@ -6,26 +6,26 @@
 <meta name="theme-color" content="#000000">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<title>Reedly · A picture-first feed of what you love</title>
+<title>Boardsy · A picture-first feed of what you love</title>
 <meta name="description" content="A picture-first feed of what you love. Pick your interests, scroll one photo at a time, and heart what you like to see more of it.">
 <meta property="og:type" content="website">
-<meta property="og:site_name" content="Reedly">
-<meta property="og:title" content="Reedly">
+<meta property="og:site_name" content="Boardsy">
+<meta property="og:title" content="Boardsy">
 <meta property="og:description" content="A picture-first feed of what you love">
 <meta property="og:url" content="https://knight1248-ctrl.github.io/Reedly/">
 <meta property="og:image" content="https://knight1248-ctrl.github.io/Reedly/og.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
-<meta property="og:image:alt" content="The Reedly crest and name on dark teal">
+<meta property="og:image:alt" content="The Boardsy B mark and name">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:title" content="Reedly">
+<meta name="twitter:title" content="Boardsy">
 <meta name="twitter:description" content="A picture-first feed of what you love">
 <meta name="twitter:image" content="https://knight1248-ctrl.github.io/Reedly/og.png">
 <link rel="canonical" href="https://knight1248-ctrl.github.io/Reedly/">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="icon" href="icon-192.png">
-<meta name="apple-mobile-web-app-title" content="Reedly">
+<meta name="apple-mobile-web-app-title" content="Boardsy">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <style>
 :root{--bg:#2C3640;--card:#38444F;--ink:#fff;--soft:#c8c8c8;--tif:#81D8D0;--onTif:#0B3B38;--barBg:#000000;--barInk:#FFFFFF;--navBg:#000000;--navInk:#81D8D0;--bar:56px;--nav:74px;--chips:0px}
@@ -348,7 +348,7 @@ html.gold .pchip[aria-pressed=true],html.gold #pickGo{background:#C9A24E;border-
 html.gold #pickGo:disabled{background:#3a3222;color:#8a7d60}
 html.gold .pfoot{border-top-color:rgba(212,180,106,.2)}
 html.gold .tab:focus-visible,html.gold .icon:focus-visible{outline-color:var(--tif)}
-/* ---- Solid background and top bar: pure white by day, pure black at night. The Reedly name wears the theme's color. ---- */
+/* ---- Solid background and top bar: pure white by day, pure black at night. The Boardsy name wears the theme's color. ---- */
 html.day,html.gold.day{--bg:#FFFFFF;background:#FFFFFF}
 html.night,html.gold.night{--bg:#000000;background:#000000}
 header,html.day header{background:var(--bg)!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important;box-shadow:none!important}
@@ -376,11 +376,26 @@ html.gold.day .bar h1{color:#B08A35}
   #toast{bottom:calc(env(safe-area-inset-bottom) + 20px)}
   #svBar{bottom:calc(env(safe-area-inset-bottom) + 16px)}
 }
+/* ---- Boardsy: Luxurious Script, stretched 75% wide so the cursive stays joined; the B mark takes the theme's colors ---- */
+@font-face{font-family:"Luxurious Script";src:url("fonts/luxurious-script.woff2") format("woff2");font-display:swap}
+.bword{font-family:"Luxurious Script",Georgia,serif;font-weight:400;display:inline-block;transform:scaleX(1.75);transform-origin:center;white-space:nowrap;letter-spacing:.01em}
+.bar h1{font:400 33px/1 "Luxurious Script",Georgia,serif;letter-spacing:0;padding-top:4px}
+.bmark .bm-lines{fill:#FFFFFF}.bmark .bm-card{fill:#81D8D0}
+html.day .bmark .bm-lines{fill:#000000}
+html.gold .bmark .bm-card{fill:#C9A24E}html.gold.day .bmark .bm-card{fill:#B8953F}
+#splash,html.gold #splash{background:#000000}html.gold #splash{background:#0E0D0B}
+#splash svg.bmark{width:200px;height:auto}
+#splash .bmark .bm-lines{fill:#FFFFFF}
+#splash b{font:400 64px/1.2 "Luxurious Script",Georgia,serif;letter-spacing:0;color:#81D8D0}
+html.gold #splash b{color:#D4B46A}
+#splash i{color:#cfd8d7;margin-top:-4px}
+.acrest{width:120px!important;height:auto!important}
+#splash .credit{position:absolute;left:0;right:0;bottom:calc(env(safe-area-inset-bottom) + 34px);text-align:center;font:500 13px/1.3 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;letter-spacing:.08em;color:rgba(255,255,255,.55);animation:rise .9s .45s ease both}
 </style>
 <script>try { if (JSON.parse(localStorage.getItem("reedly.palette")) === "gold") document.documentElement.classList.add("gold"); } catch (e) {}</script>
 </head>
 <body>
-<div id="splash" aria-hidden="true"><svg viewBox="0 0 64 64"><circle cx="32" cy="32" r="22" fill="none" stroke="#E6C88A" stroke-width="0.9"/><circle cx="32" cy="32" r="19.8" fill="none" stroke="#81D8D0" stroke-width="0.5"/><text x="32" y="32" dy="0.35em" text-anchor="middle" font-family="Georgia,'Times New Roman',FreeSerif,serif" font-size="29" fill="#81D8D0">R</text></svg><b>Reedly</b><i>A picture-first feed of what you love</i></div>
+<div id="splash" aria-hidden="true"><svg class="bmark" viewBox="60 175 845 655" aria-hidden="true"><polygon class="bm-card" points="366.239,277 678.16,277 497.681,727.781 185.759,727.781"/><path class="bm-lines" d="M83.134 668.051 L83.134 198 L577.16 198 L616.97 198 L597.315 244.312 L373.882 806.781 L357.438 806.793 L83.134 806.793 L83.134 692.636 Z M150.053 264.919 L150.053 668.051 L150.053 692.636 L150.053 739.874 L328.454 739.874 L517.124 264.919 Z M393.064 806.781 L635.274 198 L747.336 198 C810.569 198 865.32 241.914 879.045 303.64 C888.281 345.179 879.602 388.686 855.135 423.502 L851.61 428.516 C836.472 450.057 816.738 467.437 794.211 479.68 C814.351 501.164 828.974 528.042 835.691 558.253 C847.32 610.554 836.393 665.335 805.586 709.171 L800.826 715.944 C760.807 772.889 695.565 806.781 625.964 806.781 Z M683.775 277 L626.521 421.131 L713.752 421.131 C742.897 421.131 770.217 406.939 786.975 383.093 L790.499 378.078 C802.194 361.437 806.343 340.641 801.928 320.787 C796.239 295.202 773.545 277 747.336 277 Z M593.039 505.418 L504.708 727.781 L625.964 727.781 C669.838 727.781 710.964 706.417 736.191 670.52 L740.951 663.747 C758.985 638.086 765.382 606.017 758.575 575.4 C749.483 534.509 713.212 505.418 671.323 505.418 Z" fill-rule="evenodd"/></svg><b><span class="bword">Boardsy</span></b><i>A picture-first feed of what you love</i><small class="credit">Designed with Claude</small></div>
 <section id="picker" hidden aria-labelledby="pickTitle">
   <div class="pin">
     <button class="pclose" id="pickClose" aria-label="Close" hidden><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
@@ -393,7 +408,7 @@ html.gold.day .bar h1{color:#B08A35}
 <header>
   <div class="bar">
     <button class="icon" id="addTop" aria-label="Import screenshots"><svg viewBox="0 0 24 24"><path d="M12 4v16M4 12h16"/></svg></button>
-    <h1>Reedly</h1>
+    <h1><span class="bword">Boardsy</span></h1>
     <button class="icon" id="favBtn" aria-label="Favorites" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M12 20.5 4.3 13a4.9 4.9 0 0 1 7-7l.7.7.7-.7a4.9 4.9 0 0 1 7 7z"/></svg></button>
   </div>
 </header>
@@ -407,18 +422,18 @@ html.gold.day .bar h1{color:#B08A35}
 <section id="aboutView" hidden aria-labelledby="aboutTitle">
   <div class="ain">
     <button class="pclose" id="aboutClose" aria-label="Close"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
-    <svg class="acrest" viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="32" r="32" fill="#0B3B38"/><circle cx="32" cy="32" r="26" fill="none" stroke="#E6C88A" stroke-width="1.6"/><circle cx="32" cy="32" r="23" fill="none" stroke="#81D8D0" stroke-width="0.9"/><text x="32" y="32" dy="0.35em" text-anchor="middle" font-family="Georgia,'Times New Roman',serif" font-size="34" fill="#81D8D0">R</text></svg>
-    <h2 id="aboutTitle">What Reedly can do</h2>
+    <svg class="bmark acrest" viewBox="60 175 845 655" aria-hidden="true"><polygon class="bm-card" points="366.239,277 678.16,277 497.681,727.781 185.759,727.781"/><path class="bm-lines" d="M83.134 668.051 L83.134 198 L577.16 198 L616.97 198 L597.315 244.312 L373.882 806.781 L357.438 806.793 L83.134 806.793 L83.134 692.636 Z M150.053 264.919 L150.053 668.051 L150.053 692.636 L150.053 739.874 L328.454 739.874 L517.124 264.919 Z M393.064 806.781 L635.274 198 L747.336 198 C810.569 198 865.32 241.914 879.045 303.64 C888.281 345.179 879.602 388.686 855.135 423.502 L851.61 428.516 C836.472 450.057 816.738 467.437 794.211 479.68 C814.351 501.164 828.974 528.042 835.691 558.253 C847.32 610.554 836.393 665.335 805.586 709.171 L800.826 715.944 C760.807 772.889 695.565 806.781 625.964 806.781 Z M683.775 277 L626.521 421.131 L713.752 421.131 C742.897 421.131 770.217 406.939 786.975 383.093 L790.499 378.078 C802.194 361.437 806.343 340.641 801.928 320.787 C796.239 295.202 773.545 277 747.336 277 Z M593.039 505.418 L504.708 727.781 L625.964 727.781 C669.838 727.781 710.964 706.417 736.191 670.52 L740.951 663.747 C758.985 638.086 765.382 606.017 758.575 575.4 C749.483 534.509 713.212 505.418 671.323 505.418 Z" fill-rule="evenodd"/></svg>
+    <h2 id="aboutTitle">What Boardsy can do</h2>
     <p class="alead">A picture-first feed of what you love.</p>
-    <div class="afeat"><svg viewBox="0 0 24 24"><path d="M3 5h18v14H3zM3 15l5-4 4 3 3-2 6 5"/></svg><div><b>A feed of pictures, not reading</b><span>One photo at a time from Tumblr, Are.na, Bluesky and Wikimedia. You never see the same one twice, and reposts are skipped.</span></div></div><div class="afeat"><svg viewBox="0 0 24 24"><path d="M12 20.5 4.3 13a4.9 4.9 0 0 1 7-7l.7.7.7-.7a4.9 4.9 0 0 1 7 7z"/></svg><div><b>It learns your taste</b><span>Double-tap to heart a photo. It goes to Favorites and Reedly shows more like it right away.</span></div></div><div class="afeat"><svg viewBox="0 0 24 24"><path d="M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z"/></svg><div><b>Boards</b><span>Sort Favorites into your own boards, like Cars or Homes, and play any board as its own feed.</span></div></div><div class="afeat"><svg viewBox="0 0 24 24"><path d="M15 3h6v6M21 3l-7 7M9 21H3v-6M3 21l7-7"/></svg><div><b>Full size, zoom and swipe</b><span>Tap a photo to open it big, pinch to zoom, swipe left and right, pull down to close.</span></div></div><div class="afeat"><svg viewBox="0 0 24 24"><path d="M12 3v12M7 10l5 5 5-5M5 21h14"/></svg><div><b>Save, share, download</b><span>Hold any photo to save it, share it to any app, add it to a board, or hide a blog you don't like.</span></div></div><div class="afeat"><svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h10"/></svg><div><b>Your own picks</b><span>Choose your interests when you start. Add or remove blogs any time.</span></div></div><div class="afeat"><svg viewBox="0 0 24 24"><path d="M3 3h18v18H3zM3 9h18M9 3v18"/></svg><div><b>Saved photos from screenshots</b><span>Import screenshots or a whole zip: Reedly cuts out every photo, sharpens it, skips repeats, and sorts them into categories.</span></div></div><div class="afeat"><svg viewBox="0 0 24 24"><path d="M4 5h7v14H4zM13 5h7v14h-7z"/></svg><div><b>Made for foldables</b><span>On an open Fold, two photos sit side by side.</span></div></div><div class="afeat"><svg viewBox="0 0 24 24"><path d="M12 3a9 9 0 1 0 9 9M12 7v5l3 2"/></svg><div><b>Works offline, keeps itself fresh</b><span>Opens without signal and tells you when a new version is ready.</span></div></div><div class="afeat"><svg viewBox="0 0 24 24"><path d="M7 11V7a5 5 0 0 1 10 0v4M5 11h14v10H5z"/></svg><div><b>Private by design</b><span>No account. Your hearts, saved photos and settings stay on your phone. Back them up to move to another phone.</span></div></div>
+    <div class="afeat"><svg viewBox="0 0 24 24"><path d="M3 5h18v14H3zM3 15l5-4 4 3 3-2 6 5"/></svg><div><b>A feed of pictures, not reading</b><span>One photo at a time from Tumblr, Are.na, Bluesky and Wikimedia. You never see the same one twice, and reposts are skipped.</span></div></div><div class="afeat"><svg viewBox="0 0 24 24"><path d="M12 20.5 4.3 13a4.9 4.9 0 0 1 7-7l.7.7.7-.7a4.9 4.9 0 0 1 7 7z"/></svg><div><b>It learns your taste</b><span>Double-tap to heart a photo. It goes to Favorites and Boardsy shows more like it right away.</span></div></div><div class="afeat"><svg viewBox="0 0 24 24"><path d="M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z"/></svg><div><b>Boards</b><span>Sort Favorites into your own boards, like Cars or Homes, and play any board as its own feed.</span></div></div><div class="afeat"><svg viewBox="0 0 24 24"><path d="M15 3h6v6M21 3l-7 7M9 21H3v-6M3 21l7-7"/></svg><div><b>Full size, zoom and swipe</b><span>Tap a photo to open it big, pinch to zoom, swipe left and right, pull down to close.</span></div></div><div class="afeat"><svg viewBox="0 0 24 24"><path d="M12 3v12M7 10l5 5 5-5M5 21h14"/></svg><div><b>Save, share, download</b><span>Hold any photo to save it, share it to any app, add it to a board, or hide a blog you don't like.</span></div></div><div class="afeat"><svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h10"/></svg><div><b>Your own picks</b><span>Choose your interests when you start. Add or remove blogs any time.</span></div></div><div class="afeat"><svg viewBox="0 0 24 24"><path d="M3 3h18v18H3zM3 9h18M9 3v18"/></svg><div><b>Saved photos from screenshots</b><span>Import screenshots or a whole zip: Boardsy cuts out every photo, sharpens it, skips repeats, and sorts them into categories.</span></div></div><div class="afeat"><svg viewBox="0 0 24 24"><path d="M4 5h7v14H4zM13 5h7v14h-7z"/></svg><div><b>Made for foldables</b><span>On an open Fold, two photos sit side by side.</span></div></div><div class="afeat"><svg viewBox="0 0 24 24"><path d="M12 3a9 9 0 1 0 9 9M12 7v5l3 2"/></svg><div><b>Works offline, keeps itself fresh</b><span>Opens without signal and tells you when a new version is ready.</span></div></div><div class="afeat"><svg viewBox="0 0 24 24"><path d="M7 11V7a5 5 0 0 1 10 0v4M5 11h14v10H5z"/></svg><div><b>Private by design</b><span>No account. Your hearts, saved photos and settings stay on your phone. Back them up to move to another phone.</span></div></div>
   </div>
   <div class="pfoot"><button id="aboutGo">Start scrolling</button></div>
 </section>
 <section id="testView" hidden aria-label="Test sources">
   <div class="svhead"><h2>Test sources</h2></div>
-  <p class="tnote">Try a source before it goes into your feed: a Tumblr blog name, or a link to a subreddit, Pinterest board, Flickr page, RSS feed or web page. Reedly shows a few of its photos.</p>
+  <p class="tnote">Try a source before it goes into your feed: a Tumblr blog name, or a link to a subreddit, Pinterest board, Flickr page, RSS feed or web page. Boardsy shows a few of its photos.</p>
   <form id="testForm" class="tform"><input id="testName" placeholder="Blog name or link" autocapitalize="off" autocomplete="off" spellcheck="false"><button>Test</button></form>
-  <div id="helperBox" class="tnote" hidden>Links need Reedly's helper. Paste its address once:
+  <div id="helperBox" class="tnote" hidden>Links need Boardsy's helper. Paste its address once:
     <form id="helperForm" class="tform"><input id="helperUrl" placeholder="https://reedly-helper….workers.dev" autocapitalize="off" autocomplete="off" spellcheck="false" inputmode="url"><button>Save</button></form></div>
   <div id="testList"></div>
 </section>
@@ -452,14 +467,14 @@ html.gold.day .bar h1{color:#B08A35}
   <div class="vbar vbot"><button class="vbtn" id="vHeart" aria-label="Favorite"><svg viewBox="0 0 24 24"><path d="M12 20.5 4.3 13a4.9 4.9 0 0 1 7-7l.7.7.7-.7a4.9 4.9 0 0 1 7 7z"/></svg><b id="vHeartTxt">Heart</b></button><button class="vbtn" id="vKeep" aria-label="Add to Saved photos"><svg viewBox="0 0 24 24"><path d="M6 3h12v18l-6-4-6 4z"/></svg></button><button class="vbtn" id="vSave" aria-label="Save to device"><svg viewBox="0 0 24 24"><path d="M12 3v12M7 10l5 5 5-5M5 21h14"/></svg></button><button class="vbtn" id="vShare" aria-label="Share"><svg viewBox="0 0 24 24"><path d="M12 15V3M7 8l5-5 5 5M5 13v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6"/></svg></button><span></span><button class="vbtn" id="vOpen">Open post</button></div>
 </div>
 <div id="menu" hidden role="dialog" aria-modal="true"><div class="panel" id="menuPanel"></div></div>
-<div id="updBar" hidden role="status"><span id="updTxt">New version of Reedly ready</span><button id="updGo">Refresh</button></div>
+<div id="updBar" hidden role="status"><span id="updTxt">New version of Boardsy ready</span><button id="updGo">Refresh</button></div>
 <div id="toast" role="status" aria-live="polite"></div>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><filter id="lens" filterUnits="userSpaceOnUse" primitiveUnits="userSpaceOnUse" x="0" y="0" width="400" height="60" color-interpolation-filters="sRGB">
   <feGaussianBlur in="SourceGraphic" stdDeviation="9" result="soft"/>
   <feImage id="lensMap" x="0" y="0" width="400" height="60" preserveAspectRatio="none" result="map"/>
   <feDisplacementMap in="soft" in2="map" scale="34" xChannelSelector="R" yChannelSelector="G"/>
 </filter></svg>
-<nav id="tabs" aria-label="Reedly"><span id="tabBlob" aria-hidden="true"></span>
+<nav id="tabs" aria-label="Boardsy"><span id="tabBlob" aria-hidden="true"></span>
   <div class="tgrp">
   <button class="tab" id="home" aria-label="Home" aria-pressed="true"><svg viewBox="0 0 24 24"><path d="M4 12 12 5l8 7M8 19h8"/></svg></button>
   </div><div class="tgrp">
@@ -467,7 +482,7 @@ html.gold.day .bar h1{color:#B08A35}
   <button class="tab" id="testBtn" aria-label="Test sources" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M9.5 4h5M10.5 4v5.5L6 18.3c-.4.8.2 1.7 1.1 1.7h9.8c.9 0 1.5-.9 1.1-1.7L13.5 9.5V4M8.2 15h7.6"/></svg></button>
   <button class="tab" id="statusBtn" aria-label="Status" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M6 19v-5M12 19V6M18 19v-8"/></svg></button>
   </div><div class="tgrp">
-  <button class="tab me" id="manage" aria-label="Blogs" aria-pressed="false"><svg class="rmark" viewBox="0 0 24 24" aria-hidden="true"><text x="12" y="18.2" text-anchor="middle">R</text></svg></button>
+  <button class="tab me" id="manage" aria-label="Blogs" aria-pressed="false"><svg class="rmark" viewBox="0 0 24 24" aria-hidden="true"><text x="12" y="18.2" text-anchor="middle">B</text></svg></button>
   </div>
 </nav>
 <main id="feed"><div class="note"><div>Loading photos…<pre id="status"></pre></div></div></main>
@@ -477,7 +492,7 @@ html.gold.day .bar h1{color:#B08A35}
     <h2 id="sheetTitle">Blogs</h2>
     <p>Add a Tumblr blog by its name. Saved on this phone.</p>
     <form class="add" id="addForm"><input id="addName" placeholder="blog name, e.g. overclassy" autocomplete="off" autocapitalize="none"><button>Add</button></form>
-    <div class="row"><span>What Reedly can do</span><button id="aboutBtn">See</button></div>
+    <div class="row"><span>What Boardsy can do</span><button id="aboutBtn">See</button></div>
     <div class="row"><span>Your interests</span><button id="interestsBtn">Change</button></div>
     <div class="row"><span id="backupInfo">Copy your setup to another phone</span><button id="backupBtn">Back up</button><button id="restoreBtn">Restore</button></div>
     <input type="file" id="restoreFile" hidden>
@@ -490,11 +505,11 @@ html.gold.day .bar h1{color:#B08A35}
 
 <script>
 // Errors inside Tumblr's own replies show up as a bare "Script error." with no line: those are skipped already, so don't show them.
-// Real Reedly errors show for 8 seconds, then go away.
-window.onerror = (m, src, line) => { if (/^Script error\.?$/i.test(String(m)) || !line || (src && !src.startsWith(location.origin))) return true; const d = document.createElement("div"); setTimeout(() => d.remove(), 8000); d.onclick = () => d.remove(); d.style.cssText = "position:fixed;left:12px;right:12px;bottom:calc(env(safe-area-inset-bottom) + 84px);z-index:99;padding:12px;border-radius:12px;background:#3a0d0d;color:#fff;font:13px/1.4 monospace"; d.textContent = "Reedly error: " + m + " (line " + line + ")"; document.body.append(d); };
+// Real Boardsy errors show for 8 seconds, then go away.
+window.onerror = (m, src, line) => { if (/^Script error\.?$/i.test(String(m)) || !line || (src && !src.startsWith(location.origin))) return true; const d = document.createElement("div"); setTimeout(() => d.remove(), 8000); d.onclick = () => d.remove(); d.style.cssText = "position:fixed;left:12px;right:12px;bottom:calc(env(safe-area-inset-bottom) + 84px);z-index:99;padding:12px;border-radius:12px;background:#3a0d0d;color:#fff;font:13px/1.4 monospace"; d.textContent = "Boardsy error: " + m + " (line " + line + ")"; document.body.append(d); };
 {
 // ---- Sources -------------------------------------------------------------
-// Your blogs. Reedly mixes all of them, plus similar blogs it finds through reblogs.
+// Your blogs. Boardsy mixes all of them, plus similar blogs it finds through reblogs.
 const DEFAULT_BLOGS = ["blogmoderne", "arrogant-elegant", "hellomybombshells", "modelcoutureee", "luxoffux", "linxfilter", "subtleclassy", "overclassy", "automaniac-x", "envyavenue",
   "miamlsunshine", "livesunique", "thesixthduke", "gorgeousfemininity", "cityrulers", "onlythesexiestgirls", "europian",
   "modedamour", "out-andabout", "formlab", "florial", "ocea", "luxware", "lustingupon", "glowust", "chanelrohses", "noirvogue",
@@ -509,7 +524,7 @@ if (!trial) {
   const b0 = store.get("reedly.blogs", null); if (b0) store.set("reedly.blogs", b0.filter(b => !trial.includes(b)));
   store.set("reedly.trial", trial);
 }
-// A phone that has never used Reedly picks its own interests first; yours already has a feed and skips that.
+// A phone that has never used Boardsy picks its own interests first; yours already has a feed and skips that.
 const firstRun = !store.get("reedly.interests", null) && !store.get("reedly.seen", []).length && !store.get("reedly.hearts", []).length;
 const allowArt = store.get("reedly.allowArt", false);
 let blogs = store.get("reedly.blogs", DEFAULT_BLOGS);
@@ -568,7 +583,7 @@ const ART_FOUND = allowArt ? NEVER : /\b(art|artwork|artist|painting)\b/i;
 const ART_NAME = allowArt ? NEVER : /(illust|drawing|draws|doodle|sketch|anime|manga|fanart|chibi|kawaii|comic|toon|-art$|^art-|artblog|pixel)/i;
 const BAD_NAME = /(nsfw|nud|naked|porn|xxx|sex|tits|titty|boob|fuck|cum|slut|thot|lewd|horny|kink|fetish|onlyfan|18|xxx|choking|victim|gore|blood|feral|demon|monster|hentai|spicy|bdsm|bondage|blunt|weed|stoner|420|crack|drug|unalive|suicid|selfharm|self-harm|kill|death|dope|gif|deact)/i;
 
-// ---- Hearts: photos you double-tapped, and what they teach Reedly about your taste ----
+// ---- Hearts: photos you double-tapped, and what they teach Boardsy about your taste ----
 let hearts = store.get("reedly.hearts", []);      // newest first: { k, img, url, blog, src, saved, at }
 const heartSet = new Set(hearts.map(h => h.k));
 let love = store.get("reedly.love", {});          // source -> hearts given to its photos
@@ -618,7 +633,7 @@ function note(msg) { log.push(msg); const el = document.getElementById("status")
 let parallel = false;   // turns on after the first reply comes through its own callback
 let inFlight = 0; const waiting = [];
 // Tumblr pushes back when asked too much at once. Requests go out a few at a time, a little apart,
-// and if many blogs fail together Reedly pauses all of Tumblr for a bit instead of marking them blocked.
+// and if many blogs fail together Boardsy pauses all of Tumblr for a bit instead of marking them blocked.
 let tumblrPause = 0, lastStart = 0; const recentFails = [];
 const gate = async () => { for (;;) { const now = Date.now(), wait = Math.max(tumblrPause - now, lastStart + 150 - now); if (wait <= 0) { lastStart = now; return; } await new Promise(r => setTimeout(r, wait)); } };
 const slot = () => (inFlight < 3 ? (inFlight++, Promise.resolve()) : new Promise(r => waiting.push(r)).then(() => { inFlight++; })).then(gate);
@@ -840,7 +855,7 @@ async function importShots(files) {
   const prints = []; try { for (const r of await idb("readonly", st => st.getAll())) if (/^s[0-9a-f]{64}$/.test(r.k)) prints.push({ f: hexBits(r.k.slice(1)), m: r.c ? hexBits(r.c) : null }); } catch {}
   let lock = null; try { lock = await navigator.wakeLock?.request("screen"); } catch {}   // keeps the screen on while it works
   for (const f of files) {
-    shots++; say("Cutting screenshot " + shots + " of " + files.length + "… " + added + " new photos, " + (restored ? restored + " originals put back, " : "") + dup + " repeats skipped. Keep Reedly open.");
+    shots++; say("Cutting screenshot " + shots + " of " + files.length + "… " + added + " new photos, " + (restored ? restored + " originals put back, " : "") + dup + " repeats skipped. Keep Boardsy open.");
     try {
       const b = f.blob ? await f.blob() : f, url = URL.createObjectURL(b), img = new Image(); img.src = url; await img.decode();
       for (const cv of tiles(img)) {
@@ -1078,7 +1093,7 @@ async function more(n) {
     const readySrc = f.sources.filter(x => (x.buf.length && (x.shown || 0) < 3) || x.busy).length;
     if (readySrc < 24 || ready(f) < 40) toLoad(f, Math.max(3, Math.min(6, 24 - readySrc))).forEach(fill);
   }
-  if (f.my === token && !f.count) { els.feed.innerHTML = '<div class="note" id="emptyNote"><div>No new photos yet. Reedly keeps trying…<pre id="status"></pre></div></div>'; note("page: " + location.protocol + "//" + location.host); }
+  if (f.my === token && !f.count) { els.feed.innerHTML = '<div class="note" id="emptyNote"><div>No new photos yet. Boardsy keeps trying…<pre id="status"></pre></div></div>'; note("page: " + location.protocol + "//" + location.host); }
   loading = false;
   const t = document.getElementById("tail");   // still at the end card: keep going
   if (t && added && f.my === token && autoRuns++ < 3 && els.feed.scrollTop + els.feed.clientHeight > t.offsetTop + 10) setTimeout(() => more(8), 0);
@@ -1197,7 +1212,7 @@ document.getElementById("testAll").onclick = async () => {
   drawStatus();
 };
 
-// ---- The blog list: yours, and the ones Reedly found ----
+// ---- The blog list: yours, and the ones Boardsy found ----
 function row(name, label, onClick, keep) {
   const r = document.createElement("div"); r.className = "row";
   const s = document.createElement("span"); s.textContent = name;
@@ -1298,7 +1313,7 @@ function openPicker(again) {
     b.onclick = () => { chosen.has(t.id) ? chosen.delete(t.id) : chosen.add(t.id); b.setAttribute("aria-pressed", chosen.has(t.id)); go.disabled = !chosen.size; };
     box.append(b);
   }
-  document.getElementById("pickNote").textContent = again ? "Blogs you already have stay. New picks add theirs." : "Pick a few. Reedly starts your feed with these, then learns from your hearts.";
+  document.getElementById("pickNote").textContent = again ? "Blogs you already have stay. New picks add theirs." : "Pick a few. Boardsy starts your feed with these, then learns from your hearts.";
   document.getElementById("pickClose").hidden = !again;
   go.disabled = !chosen.size; pk.hidden = false;
   go.onclick = () => {
@@ -1340,7 +1355,7 @@ async function bskyFeeds() {
   if (feeds.length) { bsky = { at: Date.now(), feeds: feeds.slice(0, 20) }; store.set("reedly.bsky1", bsky); }
   return bsky.feeds;
 }
-// ---- Links: Reddit, Pinterest, Flickr, RSS feeds and web pages, read through Reedly's own helper on Cloudflare ----
+// ---- Links: Reddit, Pinterest, Flickr, RSS feeds and web pages, read through Boardsy's own helper on Cloudflare ----
 const HELPER_DEFAULT = "https://reedly-helper.knight1248.workers.dev";
 let helper = store.get("reedly.helper", HELPER_DEFAULT) || HELPER_DEFAULT;
 let links = store.get("reedly.links", []);   // [{ url, name }]
@@ -1418,8 +1433,8 @@ const toB64 = u8 => { let s = ""; for (let i = 0; i < u8.length; i += 32768) s +
 async function makeBackup() {
   const data = {}; for (const k of BK_KEYS) { const v = store.get(k, null); if (v !== null) data[k] = v; }
   const code = "REEDLY1:" + toB64(await gz(JSON.stringify({ at: Date.now(), data })));
-  const name = "Reedly backup " + new Date().toISOString().slice(0, 10) + ".txt", file = new File([code], name, { type: "text/plain" });
-  try { if (navigator.canShare?.({ files: [file] })) { await navigator.share({ files: [file], title: "Reedly backup" }); return "Shared. Open Reedly on the other phone, then Restore."; } }
+  const name = "Boardsy backup " + new Date().toISOString().slice(0, 10) + ".txt", file = new File([code], name, { type: "text/plain" });
+  try { if (navigator.canShare?.({ files: [file] })) { await navigator.share({ files: [file], title: "Boardsy backup" }); return "Shared. Open Boardsy on the other phone, then Restore."; } }
   catch (e) { if (e.name === "AbortError") return "Back up cancelled"; }
   const a = document.createElement("a"); a.href = URL.createObjectURL(file); a.download = name; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
   return "Saved to Downloads: " + name;
@@ -1427,7 +1442,7 @@ async function makeBackup() {
 // Restoring adds the backup to what this phone already has, so nothing here is lost.
 async function restoreBackup(f) {
   const code = (await f.text()).trim();
-  if (!code.startsWith("REEDLY1:")) throw new Error("That isn't a Reedly backup file.");
+  if (!code.startsWith("REEDLY1:")) throw new Error("That isn't a Boardsy backup file.");
   const bin = Uint8Array.from(atob(code.slice(8)), c => c.charCodeAt(0));
   const { data } = JSON.parse(await gz(bin, true));
   const uni = (a, b) => [...new Set([...(a || []), ...(b || [])])];
@@ -1458,7 +1473,7 @@ document.getElementById("restoreFile").onchange = async e => {
   catch (err) { info.textContent = err.message.startsWith("That") ? err.message : "Couldn't read that file: " + err.message; }
 };
 
-// ---- Sync: the same hearts, boards and sources on every phone, kept in Reedly's helper on Cloudflare ----
+// ---- Sync: the same hearts, boards and sources on every phone, kept in Boardsy's helper on Cloudflare ----
 // Each phone keeps a time for every setting it changes; when two phones differ, the newer change wins.
 // Hearts are matched one by one, and a removed heart is remembered, so it doesn't come back from the other phone.
 const SYNC_KEYS = ["reedly.boards", "reedly.blogs", "reedly.links", "reedly.found2", "reedly.blocked", "reedly.interests", "reedly.arenaQ", "reedly.allowArt",
@@ -1670,7 +1685,7 @@ function syncRows(head, row) {
   els.list.append(st);
   els.list.append(row("Link another phone", "Share link", async () => {
     const url = syncLink();
-    try { if (navigator.share) { await navigator.share({ title: "Reedly sync", text: "Open this on your other phone to link Reedly", url }); return; } } catch (e) { if (e.name === "AbortError") return; }
+    try { if (navigator.share) { await navigator.share({ title: "Boardsy sync", text: "Open this on your other phone to link Boardsy", url }); return; } } catch (e) { if (e.name === "AbortError") return; }
     try { await navigator.clipboard.writeText(url); toast("Link copied. Open it on your other phone"); } catch { prompt("Copy this link and open it on your other phone", url); }
   }));
   els.list.append(row("Sync now", "Sync", () => syncNow().then(() => toast("Synced")).catch(e => toast("Sync failed: " + e.message))));
@@ -1947,7 +1962,7 @@ async function labTry(items) {
   try { await lock?.release(); } catch {}
   labBusy = false;
 }
-// Enhance every saved photo, one at a time. Each one is saved as soon as it's done, so stopping or closing Reedly loses nothing: tap again to carry on.
+// Enhance every saved photo, one at a time. Each one is saved as soon as it's done, so stopping or closing Boardsy loses nothing: tap again to carry on.
 let allRun = false;
 async function labCount() { try { const a = await idb("readonly", st => st.getAll()); return [a.length, a.filter(r => r.hd === 2).length]; } catch { return [0, 0]; } }
 async function labAllStatus() {
@@ -1955,7 +1970,7 @@ async function labAllStatus() {
   if (allRun) return;
   btn.textContent = !n ? "Enhance all saved photos" : done >= n ? "All saved photos are enhanced ✓" : done ? "Continue enhancing (" + (n - done).toLocaleString() + " left)" : "Enhance all " + n.toLocaleString() + " saved photos";
   btn.disabled = !n || done >= n;
-  p.textContent = n ? done.toLocaleString() + " of " + n.toLocaleString() + " enhanced. Keep Reedly open while it works; plugged in is best." : "";
+  p.textContent = n ? done.toLocaleString() + " of " + n.toLocaleString() + " enhanced. Keep Boardsy open while it works; plugged in is best." : "";
 }
 
 // ---- The same photo reposted by different blogs: a tiny picture fingerprint catches it before you see it twice ----
@@ -2049,7 +2064,7 @@ async function autoSort(quiet) {
       if (!autoRun) break;
       const r = await savedGet(r0.k).catch(() => null); if (!r || r.cat || r.manual) continue;
       try { const c = await autoGuess(r.blob); if (c) { if (!cats.includes(c)) { cats = [...cats, c]; store.set("reedly.cats", cats); } r.cat = c; r.auto = 1; sorted++; } else { r.autoTried = 1; left++; } await idb("readwrite", st => st.put(r)); } catch {}
-      if (++n % 10 === 0) say("Sorting… " + sorted.toLocaleString() + " sorted, " + left.toLocaleString() + " unsure so far. Keep Reedly open.");
+      if (++n % 10 === 0) say("Sorting… " + sorted.toLocaleString() + " sorted, " + left.toLocaleString() + " unsure so far. Keep Boardsy open.");
     }
     say("Done: sorted " + sorted.toLocaleString() + " photos. " + (left ? left.toLocaleString() + " it wasn't sure about stay in Unsorted for you to move." : "") + " Check each category and move any it got wrong.");
   } catch (e) { say("Auto-sort couldn't start here: " + e.message + ". Manual sorting still works."); }
@@ -2067,7 +2082,7 @@ document.getElementById("svDups").onclick = async () => {
     let n = 0;
     for (const r of all) {   // older photos need their middle fingerprint worked out once
       if (!r.c) try { const im = await createImageBitmap(r.blob); r.c = centerPrint(im, im.width, im.height); im.close?.(); await idb("readwrite", st => st.put(r)); } catch {}
-      if (++n % 25 === 0) hint.textContent = "Checking " + n.toLocaleString() + " of " + all.length.toLocaleString() + "… keep Reedly open.";
+      if (++n % 25 === 0) hint.textContent = "Checking " + n.toLocaleString() + " of " + all.length.toLocaleString() + "… keep Boardsy open.";
     }
     const kept = [], extra = [];
     for (const r of all) {
@@ -2112,10 +2127,10 @@ async function testLink(u) {
   try {
     const d = await viaHelper(u), photos = [];
     for (const it of d.items || []) { if (NO.test(it.title || "") || ART.test(it.title || "")) continue; photos.push({ img: it.img, url: it.link || u, blog: linkName(u), k: "t" + photos.length, tags: [], kind: linkKind(u) }); }
-    testRes.set(u, photos.length ? { state: "ok", msg: "Works. " + photos.length + " photos found" + (d.title ? " on " + d.title : "") + ".", photos } : { state: "bad", msg: "The page loads, but Reedly found no photos it can use there.", photos });
+    testRes.set(u, photos.length ? { state: "ok", msg: "Works. " + photos.length + " photos found" + (d.title ? " on " + d.title : "") + ".", photos } : { state: "bad", msg: "The page loads, but Boardsy found no photos it can use there.", photos });
   } catch (e) {
     const down = e.name === "TypeError" || /abort|timed out/i.test(e.message);
-    testRes.set(u, down ? { state: "bad", msg: "Can't reach Reedly's helper. Check its address below.", photos: [], down: true } : { state: "bad", msg: e.message === "no helper" ? "Paste the helper's address above first." : /answered (401|403|429)/.test(e.message) ? "That site turns Reedly away. It needs a login or blocks apps." : e.message, photos: [] });
+    testRes.set(u, down ? { state: "bad", msg: "Can't reach Boardsy's helper. Check its address below.", photos: [], down: true } : { state: "bad", msg: e.message === "no helper" ? "Paste the helper's address above first." : /answered (401|403|429)/.test(e.message) ? "That site turns Boardsy away. It needs a login or blocks apps." : e.message, photos: [] });
   }
   drawTest();
 }
@@ -2128,9 +2143,9 @@ async function testBlog(b) {
     for (const p of posts) { const t = textOf(p); if (NO.test(t)) { adult++; continue; } if (ART.test(t)) { drawn++; continue; } for (const img of photosOf(p)) photos.push({ img, url: p["url-with-slug"] || p.url, blog: b, k: "t" + photos.length, tags: [], kind: "" }); }
     const newest = posts[0]?.["unix-timestamp"] ? new Date(posts[0]["unix-timestamp"] * 1000).toLocaleDateString(undefined, { month: "short", year: "numeric" }) : "";
     const notes = [total.toLocaleString() + " posts", newest && "newest " + newest, adult && adult + " of " + posts.length + " recent posts tagged adult (skipped)", drawn && drawn + " drawings (skipped)"].filter(Boolean).join(" · ");
-    testRes.set(b, photos.length ? { state: "ok", msg: "Works. " + notes, photos } : { state: "bad", msg: "Loads, but no photos Reedly can use. " + notes, photos });
+    testRes.set(b, photos.length ? { state: "ok", msg: "Works. " + notes, photos } : { state: "bad", msg: "Loads, but no photos Boardsy can use. " + notes, photos });
   } catch (e) {
-    testRes.set(b, { state: "bad", msg: "Tumblr won't let Reedly in. The blog is hidden from logged-out readers or flagged mature, so it can't go in the feed.", photos: [] });
+    testRes.set(b, { state: "bad", msg: "Tumblr won't let Boardsy in. The blog is hidden from logged-out readers or flagged mature, so it can't go in the feed.", photos: [] });
   }
   drawTest();
 }
@@ -2183,16 +2198,16 @@ document.getElementById("testBtn").onclick = () => showView(view === "test" ? "f
 async function aiBackStatus() {
   let n = 0; try { n = (await idb("readonly", st => st.getAll())).filter(r => r.hd === 2).length; } catch {}
   document.getElementById("aiBack").hidden = !n;
-  document.getElementById("aiBackTxt").textContent = n.toLocaleString() + " saved photos were AI-enhanced. To get the real ones back, import the same screenshots or zip again: Reedly re-cuts them and swaps the originals in. New photos aren't added twice.";
+  document.getElementById("aiBackTxt").textContent = n.toLocaleString() + " saved photos were AI-enhanced. To get the real ones back, import the same screenshots or zip again: Boardsy re-cuts them and swaps the originals in. New photos aren't added twice.";
 }
 document.getElementById("aiBackZip").onclick = () => document.getElementById("zipFile").click();
-// ---- Updates: notice when a newer Reedly is on the site, and work offline ----
+// ---- Updates: notice when a newer Boardsy is on the site, and work offline ----
 let myTag = null;
 async function checkUpdate() {
   try {
     const r = await fetch(location.pathname, { method: "HEAD", cache: "no-store" }), tag = r.headers.get("etag") || r.headers.get("last-modified");
     if (!tag) return; if (myTag === null) { myTag = tag; return; }
-    if (tag !== myTag) { document.getElementById("updTxt").textContent = "New version of Reedly ready" + ""; document.getElementById("updBar").hidden = false; }
+    if (tag !== myTag) { document.getElementById("updTxt").textContent = "New version of Boardsy ready" + ""; document.getElementById("updBar").hidden = false; }
   } catch {}
 }
 document.getElementById("updGo").onclick = () => location.reload();
@@ -2373,8 +2388,8 @@ document.getElementById("svOut").onclick = async () => {
     b.onclick = async () => {
       b.disabled = true;
       try {
-        const zip = await makeZip(chunk.map((r, j) => ({ name: (r.cat ? r.cat.replace(/[^\w ]+/g, "").trim() + "/" : "") + "Reedly " + String(i + j + 1).padStart(5, "0") + ".jpg", blob: r.blob })), k => { if (k % 10 === 0) b.lastChild.textContent = "packing " + k + "/" + chunk.length; });
-        download(zip, "Reedly " + (catName ? catName.replace(/[^\w ]+/g, "").trim() + " " : "") + "photos part " + n + ".zip");
+        const zip = await makeZip(chunk.map((r, j) => ({ name: (r.cat ? r.cat.replace(/[^\w ]+/g, "").trim() + "/" : "") + "Boardsy " + String(i + j + 1).padStart(5, "0") + ".jpg", blob: r.blob })), k => { if (k % 10 === 0) b.lastChild.textContent = "packing " + k + "/" + chunk.length; });
+        download(zip, "Boardsy " + (catName ? catName.replace(/[^\w ]+/g, "").trim() + " " : "") + "photos part " + n + ".zip");
         b.className = "done"; b.lastChild.textContent = "Saved ✓";
       } catch (e) { b.lastChild.textContent = "Failed: " + e.message; }
       b.disabled = false;
@@ -2424,7 +2439,7 @@ async function drawFavs() {
   const box = document.getElementById("favs"); box.innerHTML = "";
   while (favUrls.length) URL.revokeObjectURL(favUrls.pop());
   document.getElementById("favTitle").textContent = "Favorites" + (hearts.length ? " (" + hearts.length + ")" : "");
-  document.getElementById("favNote").textContent = hearts.length ? "Hold a photo to add it to a board." : "Double-tap a photo to heart it. It lands here, and Reedly shows more like it.";
+  document.getElementById("favNote").textContent = hearts.length ? "Hold a photo to add it to a board." : "Double-tap a photo to heart it. It lands here, and Boardsy shows more like it.";
   drawBoardChips();
   const shown = favBoard ? hearts.filter(h => (h.boards || []).includes(favBoard)) : hearts;
   if (favBoard && !shown.length) document.getElementById("favNote").textContent = "Nothing on this board yet. Hold any photo, here or in your feed, and tap Add to board.";
@@ -2657,7 +2672,7 @@ else addEventListener("resize", placeBlob);
 requestAnimationFrame(placeBlob);
 
 if (firstRun) openPicker(false); else startFeed();
-// What Reedly can do: shown once to someone new (after they pick interests), and any time from the crest menu.
+// What Boardsy can do: shown once to someone new (after they pick interests), and any time from the crest menu.
 function openAbout() { document.getElementById("aboutView").hidden = false; store.set("reedly.aboutSeen", true); }
 const closeAbout = () => { document.getElementById("aboutView").hidden = true; };
 document.getElementById("aboutClose").onclick = closeAbout; document.getElementById("aboutGo").onclick = closeAbout;
