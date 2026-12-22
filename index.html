@@ -420,6 +420,49 @@ html.day .tab svg{filter:drop-shadow(0 0 1.5px rgba(255,255,255,.9))}
 .acrest{width:110px!important;height:auto!important}
 .bar h1{font:inherit;padding-top:0;display:flex;justify-content:center;align-items:center}
 .bar h1 .bwm{height:19px;width:auto;display:block}
+/* ---- Topic and mood chips under the top bar ---- */
+html.chipsOn{--chips:46px}
+#topicChips{display:none;height:var(--chips);padding:4px 12px 8px;gap:8px;background:transparent;align-items:center}
+html.chipsOn #topicChips{display:flex}
+#topicChips .chip{height:32px;padding:0 13px;font-size:13px;display:inline-flex;align-items:center;gap:7px;background:var(--glass,transparent);border-color:var(--rim,#555);color:var(--barInk)}
+#topicChips .chip[aria-pressed=true]{background:var(--tif);border-color:var(--tif);color:var(--onTif)}
+html.gold #topicChips .chip[aria-pressed=true]{background:#C9A24E;border-color:#C9A24E;color:#0E0D0B}
+#topicChips .sw{width:13px;height:13px;border-radius:50%;display:inline-block;border:1px solid rgba(128,128,128,.5)}
+.chipSep{flex:none;width:1px;height:20px;background:var(--rim,#555);margin:0 2px}
+.slide{padding-top:calc(env(safe-area-inset-top) + var(--bar) + var(--chips) + 4px)}
+.card .meta{top:calc(env(safe-area-inset-top) + var(--bar) + var(--chips) + 10px)}
+.heartMark{top:calc(env(safe-area-inset-top) + var(--bar) + var(--chips) + 9px)}
+#toast.undo{pointer-events:auto;cursor:pointer}
+/* ---- Slideshow ---- */
+#show{position:fixed;inset:0;z-index:40;background:#000;overflow:hidden}
+#show .sl{position:absolute;inset:0;opacity:0;transition:opacity 1.2s ease}
+#show .sl.on{opacity:1}
+#show .sb{position:absolute;inset:-8%;width:116%;height:116%;object-fit:cover;filter:blur(40px) brightness(.45);transform:scale(1.1)}
+#show .sm{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}
+#show .sl.on .sm{animation:kb var(--d,8s) ease-out forwards}
+@keyframes kb{from{transform:scale(1)}to{transform:scale(1.05)}}
+@media (prefers-reduced-motion:reduce){#show .sl.on .sm{animation:none}#show .sl{transition:none}}
+#show .stap{position:absolute;inset:0;background:none;border:0}
+#show .stop,#show .sbar{position:absolute;left:0;right:0;display:flex;align-items:center;gap:10px;padding:14px max(16px,env(safe-area-inset-right)) 14px max(16px,env(safe-area-inset-left));opacity:0;pointer-events:none;transition:opacity .25s}
+#show.ctl .stop,#show.ctl .sbar{opacity:1;pointer-events:auto}
+#show .stop{top:0;padding-top:calc(env(safe-area-inset-top) + 14px);background:linear-gradient(rgba(0,0,0,.55),transparent);justify-content:space-between;color:#fff;font-weight:600}
+#show .sbar{bottom:0;padding-bottom:calc(env(safe-area-inset-bottom) + 18px);background:linear-gradient(transparent,rgba(0,0,0,.6));justify-content:center}
+#show .sbar button,#show .sclose{min-width:48px;height:44px;padding:0 16px;border-radius:22px;border:1px solid rgba(255,255,255,.25);background:rgba(255,255,255,.12);color:#fff;font-weight:600;font-size:15px;-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px)}
+#show .sheart[aria-pressed=true]{color:#ff5a7a}
+body.showing{overflow:hidden}
+/* ---- Storage meter ---- */
+.store{margin:0 0 16px;padding:14px 16px;border-radius:16px;background:var(--glass,rgba(255,255,255,.06));border:1px solid var(--rim,rgba(255,255,255,.12))}
+.storeTop{display:flex;justify-content:space-between;align-items:baseline;gap:12px;margin-bottom:10px}
+.storeTop span{font-weight:600;font-variant-numeric:tabular-nums}
+.storeBar{height:8px;border-radius:4px;background:rgba(128,128,128,.25);overflow:hidden}
+.storeBar i{display:block;height:100%;width:0;border-radius:4px;background:var(--tif)}
+html.gold .storeBar i{background:#C9A24E}
+.store.warn .storeBar i{background:#E0703A}
+.store small{display:block;margin-top:8px;color:var(--soft);font-size:13px}
+/* ---- Keep the name centered with two buttons on the right ---- */
+.bar{position:relative}
+.bar h1{position:absolute;left:50%;top:0;bottom:0;transform:translateX(-50%);flex:none}
+#playBtn{margin-left:auto}
 </style>
 <script>try { if (JSON.parse(localStorage.getItem("reedly.palette")) === "gold") document.documentElement.classList.add("gold"); } catch (e) {}</script>
 </head>
@@ -438,11 +481,14 @@ html.day .tab svg{filter:drop-shadow(0 0 1.5px rgba(255,255,255,.9))}
   <div class="bar">
     <button class="icon" id="addTop" aria-label="Import screenshots"><svg viewBox="0 0 24 24"><path d="M12 4v16M4 12h16"/></svg></button>
     <h1><svg class="bwm" viewBox="164 581 295 37" role="img" aria-label="Boardsy" fill="currentColor"><path d="M193.947 598.915 C197.541 600.274 199.338 602.79 199.338 606.462 C199.338 609.384 198.291 611.673 196.197 613.329 C195.135 614.157 193.904 614.755 192.506 615.122 C191.107 615.489 189.377 615.673 187.314 615.673 L165.447 615.673 L165.447 614.923 C166.01 614.767 166.4 614.563 166.619 614.313 C166.838 614.063 166.947 613.696 166.947 613.212 L166.947 586.142 C166.947 585.657 166.838 585.29 166.619 585.04 C166.4 584.79 166.01 584.587 165.447 584.431 L165.447 583.681 L187.103 583.681 C189.181 583.681 190.853 583.837 192.119 584.149 C193.385 584.462 194.494 584.993 195.447 585.743 C197.338 587.228 198.283 589.368 198.283 592.165 C198.283 595.29 196.838 597.54 193.947 598.915 Z M173.931 596.407 L186.189 596.407 C188.049 596.407 189.346 596.134 190.08 595.587 C190.908 594.962 191.322 593.993 191.322 592.681 C191.322 591.337 190.931 590.38 190.15 589.81 C189.369 589.239 188.049 588.954 186.189 588.954 L173.931 588.954 Z M173.931 610.399 L185.791 610.399 C187.994 610.399 189.58 610.095 190.549 609.485 C191.658 608.782 192.213 607.634 192.213 606.04 C192.213 604.462 191.658 603.313 190.549 602.595 C189.596 601.985 188.01 601.681 185.791 601.681 L173.931 601.681 Z"/><path d="M226.614 583.118 C232.192 583.118 236.614 584.626 239.88 587.642 C243.333 590.798 245.06 594.876 245.06 599.876 C245.06 602.938 244.231 605.798 242.575 608.454 C239.341 613.642 234.036 616.235 226.661 616.235 C221.13 616.235 216.731 614.728 213.466 611.712 C211.716 610.103 210.388 608.173 209.481 605.923 C208.685 603.938 208.286 601.853 208.286 599.665 C208.286 596.462 209.106 593.532 210.747 590.876 C213.888 585.798 219.177 583.212 226.614 583.118 Z M226.638 588.532 C223.591 588.532 221.052 589.438 219.021 591.251 C216.614 593.392 215.411 596.196 215.411 599.665 C215.411 603.134 216.614 605.938 219.021 608.079 C221.052 609.892 223.606 610.798 226.685 610.798 C229.763 610.798 232.31 609.892 234.325 608.079 C235.528 607.001 236.45 605.681 237.091 604.118 C237.653 602.728 237.935 601.29 237.935 599.806 C237.935 596.181 236.731 593.329 234.325 591.251 C232.278 589.47 229.716 588.563 226.638 588.532 Z"/><path d="M275.946 607.517 L261.414 607.517 L259.258 612.017 C258.961 612.642 258.813 613.134 258.813 613.493 C258.813 614.181 259.336 614.657 260.383 614.923 L260.383 615.673 L249.789 615.673 L249.789 614.923 C250.414 614.798 250.891 614.579 251.219 614.267 C251.547 613.954 251.922 613.345 252.344 612.438 L264.11 587.853 C264.485 587.071 264.672 586.446 264.672 585.978 C264.672 585.259 264.219 584.743 263.313 584.431 L263.313 583.681 L274.656 583.681 L274.656 584.431 C273.735 584.696 273.274 585.157 273.274 585.813 C273.274 586.267 273.422 586.782 273.719 587.36 L285.906 612.017 C286.422 613.063 286.875 613.778 287.266 614.161 C287.656 614.544 288.18 614.798 288.836 614.923 L288.836 615.673 L277.071 615.673 L277.071 614.923 C278.102 614.751 278.617 614.267 278.617 613.47 C278.617 613.142 278.461 612.657 278.149 612.017 Z M273.93 603.134 L268.75 591.743 L263.5 603.134 Z"/><path d="M304.839 602.618 L304.839 613.235 C304.839 613.704 304.953 614.067 305.179 614.325 C305.406 614.583 305.792 614.782 306.339 614.923 L306.339 615.673 L296.355 615.673 L296.355 614.923 C296.917 614.767 297.308 614.563 297.527 614.313 C297.746 614.063 297.855 613.704 297.855 613.235 L297.855 586.142 C297.855 585.657 297.746 585.29 297.527 585.04 C297.308 584.79 296.917 584.587 296.355 584.431 L296.355 583.681 L316.371 583.681 C318.808 583.681 320.742 583.821 322.171 584.103 C323.601 584.384 324.847 584.876 325.91 585.579 C327.144 586.392 328.066 587.493 328.675 588.884 C329.253 590.228 329.542 591.665 329.542 593.196 C329.542 598.415 326.644 601.47 320.847 602.36 L327.058 611.196 C328.152 612.743 328.953 613.739 329.46 614.185 C329.968 614.63 330.589 614.876 331.324 614.923 L331.324 615.673 L319.746 615.673 L319.746 614.923 C320.542 614.798 320.941 614.517 320.941 614.079 C320.941 613.798 320.574 613.118 319.839 612.04 L313.371 602.618 Z M304.839 597.345 L315.621 597.345 C317.214 597.345 318.339 597.298 318.996 597.204 C319.652 597.11 320.253 596.915 320.8 596.618 C321.988 595.978 322.581 594.821 322.581 593.149 C322.581 591.478 321.988 590.321 320.8 589.681 C320.238 589.368 319.64 589.169 319.007 589.083 C318.374 588.997 317.246 588.954 315.621 588.954 L304.839 588.954 Z"/><path d="M341.467 613.212 L341.467 586.142 C341.467 585.657 341.358 585.29 341.139 585.04 C340.921 584.79 340.53 584.587 339.967 584.431 L339.967 583.681 L357.803 583.681 C361.71 583.681 364.71 584.126 366.803 585.017 C369.803 586.313 372.022 588.454 373.46 591.438 C374.6 593.782 375.171 596.524 375.171 599.665 C375.171 605.181 373.475 609.384 370.085 612.274 C368.663 613.493 366.999 614.364 365.092 614.888 C363.186 615.411 360.756 615.673 357.803 615.673 L339.967 615.673 L339.967 614.923 C340.53 614.767 340.921 614.563 341.139 614.313 C341.358 614.063 341.467 613.696 341.467 613.212 Z M348.452 610.399 L357.217 610.399 C360.014 610.399 362.116 610.017 363.522 609.251 C366.538 607.61 368.046 604.415 368.046 599.665 C368.046 596.228 367.233 593.595 365.608 591.767 C364.702 590.751 363.608 590.028 362.327 589.599 C361.046 589.169 359.342 588.954 357.217 588.954 L348.452 588.954 Z"/><path d="M414.775 586.376 L410.955 593.899 L410.299 593.524 C410.314 593.368 410.322 593.243 410.322 593.149 C410.322 592.618 409.869 592.048 408.963 591.438 C406.181 589.501 402.916 588.532 399.166 588.532 C397.51 588.532 396.049 588.735 394.783 589.142 C393.861 589.454 393.115 589.923 392.545 590.548 C391.974 591.173 391.689 591.853 391.689 592.587 C391.689 593.79 392.416 594.61 393.869 595.048 C394.619 595.267 396.228 595.501 398.697 595.751 L402.377 596.126 C404.564 596.36 406.334 596.681 407.685 597.087 C409.037 597.493 410.236 598.063 411.283 598.798 C412.346 599.563 413.185 600.571 413.803 601.821 C414.42 603.071 414.728 604.407 414.728 605.829 C414.728 608.079 414.002 610.079 412.549 611.829 C411.236 613.423 409.197 614.603 406.431 615.368 C404.369 615.946 402.158 616.235 399.799 616.235 C395.564 616.235 391.385 615.22 387.26 613.188 C386.385 612.782 385.861 612.579 385.689 612.579 C385.486 612.579 385.166 612.751 384.728 613.095 L384.049 612.743 L387.517 604.892 L388.197 605.22 C388.197 605.36 388.197 605.462 388.197 605.524 C388.197 606.228 388.533 606.876 389.205 607.47 C390.221 608.376 391.791 609.157 393.916 609.813 C396.041 610.47 398.056 610.798 399.963 610.798 C402.041 610.798 403.814 610.446 405.283 609.743 C406.096 609.353 406.744 608.833 407.228 608.185 C407.713 607.536 407.955 606.86 407.955 606.157 C407.955 605.095 407.385 604.337 406.244 603.884 C405.447 603.571 403.838 603.282 401.416 603.017 L397.806 602.642 C395.385 602.392 393.674 602.153 392.674 601.927 C391.674 601.7 390.674 601.337 389.674 600.837 C388.252 600.134 387.135 599.079 386.322 597.673 C385.588 596.407 385.221 594.954 385.221 593.313 C385.221 590.61 386.15 588.376 388.01 586.61 C390.447 584.282 394.103 583.118 398.978 583.118 C401.025 583.118 402.931 583.325 404.697 583.739 C406.463 584.153 408.666 584.915 411.306 586.024 C412.213 586.384 412.767 586.563 412.971 586.563 C413.299 586.563 413.681 586.384 414.119 586.024 Z"/><path d="M442.872 602.29 L442.872 613.212 C442.872 613.696 442.985 614.063 443.212 614.313 C443.438 614.563 443.833 614.767 444.396 614.923 L444.396 615.673 L434.341 615.673 L434.341 614.923 C434.903 614.767 435.302 614.563 435.536 614.313 C435.771 614.063 435.888 613.696 435.888 613.212 L435.888 602.29 L425.552 587.735 C424.661 586.485 423.962 585.645 423.454 585.216 C422.946 584.786 422.341 584.524 421.638 584.431 L421.638 583.681 L434.271 583.681 L434.271 584.431 C433.224 584.603 432.7 585.087 432.7 585.884 C432.7 586.165 433.021 586.782 433.661 587.735 L439.427 596.313 L445.356 587.735 C445.997 586.813 446.317 586.188 446.317 585.86 C446.317 585.501 446.177 585.192 445.896 584.935 C445.614 584.677 445.231 584.509 444.747 584.431 L444.747 583.681 L457.122 583.681 L457.122 584.431 C456.419 584.524 455.813 584.786 455.306 585.216 C454.798 585.645 454.099 586.485 453.208 587.735 Z"/></svg></h1>
+    <button class="icon" id="playBtn" aria-label="Slideshow"><svg viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="14" rx="3"/><path d="M10.5 9.5v5l4-2.5z"/></svg></button>
     <button class="icon" id="favBtn" aria-label="Favorites" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M12 20.5 4.3 13a4.9 4.9 0 0 1 7-7l.7.7.7-.7a4.9 4.9 0 0 1 7 7z"/></svg></button>
   </div>
+  <div class="chips" id="topicChips" role="toolbar" aria-label="Topics and moods"></div>
 </header>
 
 <section id="statusView" hidden aria-label="Status">
+  <div class="store" id="storeBox" hidden><div class="storeTop"><b>Photo backup</b><span id="storeTxt"></span></div><div class="storeBar"><i id="storeFill"></i></div><small id="storeNote"></small></div>
   <div class="sum" id="sum"></div>
   <div class="tools"><button id="testAll">Load every source now</button></div>
   <div id="groups"></div>
@@ -494,6 +540,13 @@ html.day .tab svg{filter:drop-shadow(0 0 1.5px rgba(255,255,255,.9))}
   <img id="vImg" alt="">
   <div class="vbar vtop"><button class="vbtn" id="vClose" aria-label="Close"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button><span id="vName"></span></div>
   <div class="vbar vbot"><button class="vbtn" id="vHeart" aria-label="Favorite"><svg viewBox="0 0 24 24"><path d="M12 20.5 4.3 13a4.9 4.9 0 0 1 7-7l.7.7.7-.7a4.9 4.9 0 0 1 7 7z"/></svg><b id="vHeartTxt">Heart</b></button><button class="vbtn" id="vKeep" aria-label="Add to Saved photos"><svg viewBox="0 0 24 24"><path d="M6 3h12v18l-6-4-6 4z"/></svg></button><button class="vbtn" id="vSave" aria-label="Save to device"><svg viewBox="0 0 24 24"><path d="M12 3v12M7 10l5 5 5-5M5 21h14"/></svg></button><button class="vbtn" id="vShare" aria-label="Share"><svg viewBox="0 0 24 24"><path d="M12 15V3M7 8l5-5 5 5M5 13v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6"/></svg></button><span></span><button class="vbtn" id="vOpen">Open post</button></div>
+</div>
+<div id="show" hidden role="dialog" aria-label="Slideshow">
+  <div class="sl sl0"><img class="sb" alt="" referrerpolicy="no-referrer"><img class="sm" alt="" referrerpolicy="no-referrer"></div>
+  <div class="sl sl1"><img class="sb" alt="" referrerpolicy="no-referrer"><img class="sm" alt="" referrerpolicy="no-referrer"></div>
+  <button class="stap" aria-label="Show controls"></button>
+  <div class="stop"><span class="sname"></span><button class="sclose" aria-label="Close slideshow">✕</button></div>
+  <div class="sbar"><button class="spause">Pause</button><button class="sspeed">7 s</button><button class="sheart" aria-label="Heart" aria-pressed="false">♥</button><button class="snext">Next</button></div>
 </div>
 <div id="menu" hidden role="dialog" aria-modal="true"><div class="panel" id="menuPanel"></div></div>
 <div id="updBar" hidden role="status"><span id="updTxt">New version of Boardsy ready</span><button id="updGo">Refresh</button></div>
@@ -617,13 +670,14 @@ let hearts = store.get("reedly.hearts", []);      // newest first: { k, img, url
 const heartSet = new Set(hearts.map(h => h.k));
 let love = store.get("reedly.love", {});          // source -> hearts given to its photos
 let likedTags = store.get("reedly.likedTags", {}); // tag -> hearts
+let meh = store.get("reedly.meh", {});            // source -> "Not for me" swipes: each one halves its chance
 const PLAIN_TAGS = new Set(["photography", "photo", "photos", "aesthetic", "aesthetics", "inspiration", "inspo", "style", "beautiful", "beauty", "love", "life", "tumblr", "pretty", "original", "reblog", "lifestyle", "luxury", "fashion", "art", "design", "photographers on tumblr", "mine", "my post"]);
 const usefulTags = tags => (tags || []).filter(t => t.length > 2 && !PLAIN_TAGS.has(t) && !NO.test(t));
 const topTags = n => Object.entries(likedTags).sort((a, b) => b[1] - a[1]).slice(0, n).map(([t]) => t);
 // Favorites get a gentle boost (up to 3x), and a source shown recently waits its turn: it's back to full chance after about a day.
 let srcLast = store.get("reedly.srcLast", {}), srcLastT = 0;
 const srcFresh = s => { const t = srcLast[s.blog]; if (!t) return 1; const h = (Date.now() - t) / 36e5; return Math.min(1, 0.04 + h / 20); };
-const weight = s => (1 + 0.4 * Math.min(love[s.blog] || 0, 5)) * srcFresh(s);
+const weight = s => (1 + 0.4 * Math.min(love[s.blog] || 0, 5)) * srcFresh(s) * 0.5 ** Math.min(meh[s.blog] || 0, 4);
 function noteShown(s) {
   if (!s?.blog || s.saved) return;
   srcLast[s.blog] = Date.now();
@@ -1070,7 +1124,7 @@ let recentSrc = [];
 let tumblrThin = false;   // few Tumblr photos waiting: the big boards and feeds take more turns
 const groupBoost = s => s.saved ? 0 : s.isFound ? 1 : s.arena ? (tumblrThin ? 2.2 : 0.8) : s.ext ? (tumblrThin ? 2.2 : 1) : 1.6;
 function pickReady(f, avoid) {
-  const has = s => s.buf.length && !(avoid && avoid.includes(s));
+  const has = s => s.buf.length && !(avoid && avoid.includes(s)) && (!filtering() || (!s.saved && fitIdx(s) >= 0));
   const saved = f.sources.find(s => has(s) && s.saved);
   if (saved && Math.random() < 0.12) return saved;
   const pool = f.sources.filter(s => has(s) && !s.saved);
@@ -1088,7 +1142,7 @@ function toLoad(f, n) {
   const saved = empty.filter(s => s.saved);
   if (saved.length && Math.random() < 0.4) return [saved[0], ...toLoad({ sources: empty.filter(s => !s.saved) }, n - 1)];
   // Weighted shuffle across every group, so found blogs, boards and feeds get loaded too, not just your own list.
-  return empty.filter(s => !s.saved).map(s => [Math.random() ** (1 / Math.max(0.01, weight(s) * groupBoost(s))), s]).sort((x, y) => y[0] - x[0]).slice(0, n).map(x => x[1]);
+  return empty.filter(s => !s.saved).map(s => [Math.random() ** (1 / Math.max(0.01, weight(s) * groupBoost(s) * (topicId && srcFitsTopic(s) ? 6 : 1))), s]).sort((x, y) => y[0] - x[0]).slice(0, n).map(x => x[1]);
 }
 const ready = f => f.sources.reduce((a, s) => a + s.buf.length, 0);
 let loading = false, autoRuns = 0;
@@ -1109,11 +1163,15 @@ async function more(n) {
       const batch = toLoad(f, 6);
       if (batch.length && ++tries <= 12) { await Promise.race(batch.map(fill)); continue; }
       if (!batch.length && f.sources.some(x => x.busy) && ++tries <= 12) { await new Promise(r => setTimeout(r, 300)); continue; }
-      s = pickReady(f); if (!s) break;
+      // While filtering, never fall back to just anything. A mood waits for photos to be read; after a while with none, unsorted ones may show.
+      s = pickReady(f);
+      if (!s && filtering()) { if (moodId && !relaxMood && !moodBusy.size && !moodQ.length && Date.now() - moodSince > 12000) { relaxMood = true; tries = 0; continue; } break; }
+      if (!s) break;
     }
     // Take one of the next few in that source's line, so photos from one post don't come back to back.
-    const i = Math.floor(Math.random() * Math.min(5, s.buf.length));
-    addCard(s.buf.splice(i, 1)[0]); added++;
+    const i = filtering() ? fitIdx(s) : Math.floor(Math.random() * Math.min(5, s.buf.length));
+    if (i < 0) break;
+    const it0 = s.buf.splice(i, 1)[0]; it0._s = s; addCard(it0); added++;
     s.shown = (s.shown || 0) + 1; noteShown(s);
     recentSrc.push(s); if (recentSrc.length > 12) recentSrc.shift();
   }
@@ -1124,6 +1182,8 @@ async function more(n) {
   }
   if (f.my === token && !f.count) { els.feed.innerHTML = '<div class="note" id="emptyNote"><div>No new photos yet. Boardsy keeps trying…<pre id="status"></pre></div></div>'; note("page: " + location.protocol + "//" + location.host); }
   loading = false;
+  // A topic or mood with nothing ready yet: look again shortly, while photos load and get sorted.
+  if (filtering() && f.my === token && added < n && filterRetries++ < 30) setTimeout(() => more(n - added), 1200);
   const t = document.getElementById("tail");   // still at the end card: keep going
   if (t && added && f.my === token && autoRuns++ < 3 && els.feed.scrollTop + els.feed.clientHeight > t.offsetTop + 10) setTimeout(() => more(8), 0);
 }
@@ -1138,7 +1198,7 @@ function addCard(it, before) {
   document.getElementById("loadingNote")?.remove(); document.getElementById("emptyNote")?.remove();
   let tail = document.getElementById("tail");
   if (!tail) { tail = document.createElement("div"); tail.id = "tail"; tail.className = "tail"; tail.textContent = "Loading more photos…"; els.feed.append(tail); }
-  const slide = document.createElement("section"); slide.className = "slide"; slide.dataset.k = it.k; slide.dataset.src = it.src || "";
+  const slide = document.createElement("section"); slide.className = "slide"; slide.dataset.k = it.k; slide.dataset.src = it.src || ""; slide._it = it;
   const a = document.createElement("div"); a.className = "card"; a.tabIndex = 0; a.setAttribute("role", "button"); a.setAttribute("aria-label", "Photo from " + it.blog + ". Double-tap to heart, hold for more.");
   if (heartSet.has(it.k)) a.classList.add("liked");
   if (it.kind === "Saved") a.classList.add("fit");   // small square crops show whole
@@ -1166,13 +1226,27 @@ new ResizeObserver(() => { const h = els.feed.clientHeight, c = cols(); if (h &&
 setInterval(() => { if (feed && !feed.count && !loading && Date.now() >= tumblrPause) { for (const x of feed.sources) if (!x.ext && !x.arena) x.retryAt = 0; more(8); } }, 4000);
 const tailWatch = new IntersectionObserver(es => { if (es.some(e => e.isIntersecting)) more(8); }, { root: els.feed, threshold: 0.3 });
 new MutationObserver(() => { const t = document.getElementById("tail"); if (t && !t.dataset.w) { t.dataset.w = 1; tailWatch.observe(t); } }).observe(els.feed, { childList: true });
-els.feed.addEventListener("scroll", () => { autoRuns = 0; const left = els.feed.scrollHeight - els.feed.scrollTop - els.feed.clientHeight; if (left < els.feed.clientHeight * 4) more(8); }, { passive: true });
+els.feed.addEventListener("scroll", () => { autoRuns = 0; filterRetries = 0; const left = els.feed.scrollHeight - els.feed.scrollTop - els.feed.clientHeight; if (left < els.feed.clientHeight * 4) more(8); }, { passive: true });
 document.addEventListener("keydown", e => { if (e.key === "ArrowDown" || e.key === "ArrowUp") { e.preventDefault(); els.feed.scrollBy({ top: (e.key === "ArrowDown" ? 1 : -1) * els.feed.clientHeight, behavior: "smooth" }); } });
 
 // ---- Status: every source, whether it loads, and how many photos it gave ----
 els.status = document.getElementById("statusView");
 const LABEL = { wait: "not tried yet", busy: "loading…", ok: "", bad: "" };
+// ---- Storage meter: how much of the free 10 GB your synced saved photos use in your Cloudflare storage ----
+function drawStorage() {
+  const box = document.getElementById("storeBox"); if (!box) return;
+  let sizes; try { sizes = Object.values(photoUp || {}); box.hidden = !syncId; } catch { return; }   // not set up yet at startup
+  if (!syncId) return;
+  const bytes = sizes.reduce((a, b) => a + (+b || 0), 0), cap = 10 * 1024 ** 3, pct = bytes / cap * 100;
+  const fmt = n => n >= 1024 ** 3 ? (n / 1024 ** 3).toFixed(2) + " GB" : n >= 1024 ** 2 ? (n / 1024 ** 2).toFixed(n < 100 * 1024 ** 2 ? 1 : 0) + " MB" : Math.round(n / 1024) + " KB";
+  document.getElementById("storeTxt").textContent = fmt(bytes) + " of 10 GB";
+  document.getElementById("storeFill").style.width = Math.min(100, Math.max(pct, bytes ? 0.6 : 0)) + "%";
+  box.classList.toggle("warn", pct >= 80);
+  document.getElementById("storeNote").textContent = sizes.length.toLocaleString() + " saved photos backed up · " +
+    (pct >= 100 ? "past the free 10 GB, so Cloudflare bills about 1.5¢ a GB a month" : pct >= 80 ? "close to the free 10 GB" : (100 - pct).toFixed(pct > 99 ? 1 : 0) + "% of the free space left");
+}
 function drawStatus() {
+  drawStorage();
   const rows = [...stat.entries()], by = g => rows.filter(([, r]) => r.group === g);
   const count = (g, st) => by(g).filter(([, r]) => r.state === st).length;
   const sum = document.getElementById("sum"); sum.innerHTML = "";
@@ -1204,6 +1278,7 @@ function drawStatus() {
 // Views: the photos, Favorites, Status. Home goes back to the photos.
 let view = "feed";
 function showView(v) {
+  document.documentElement.classList.toggle("chipsOn", v === "feed");
   document.getElementById("testView").hidden = v !== "test"; document.getElementById("testBtn").setAttribute("aria-pressed", v === "test");
   if (v === "test") drawTest();
   view = v; els.status.hidden = v !== "status"; els.favView.hidden = v !== "favs"; document.getElementById("savedView").hidden = v !== "saved";
@@ -1523,7 +1598,7 @@ document.getElementById("restoreFile").onchange = async e => {
 // Each phone keeps a time for every setting it changes; when two phones differ, the newer change wins.
 // Hearts are matched one by one, and a removed heart is remembered, so it doesn't come back from the other phone.
 const SYNC_KEYS = ["reedly.boards", "reedly.blogs", "reedly.links", "reedly.found2", "reedly.blocked", "reedly.interests", "reedly.arenaQ", "reedly.allowArt",
-  "reedly.arenaHidden", "reedly.love", "reedly.likedTags", "reedly.cats", "reedly.trial", "reedly.discover", "reedly.theme", "reedly.palette", "reedly.srcLast", "reedly.linksGone", "reedly.hearts", "reedly.seen"];
+  "reedly.arenaHidden", "reedly.love", "reedly.meh", "reedly.likedTags", "reedly.cats", "reedly.trial", "reedly.discover", "reedly.theme", "reedly.palette", "reedly.srcLast", "reedly.linksGone", "reedly.hearts", "reedly.seen"];
 let syncId = store.get("reedly.syncId", null), syncMod = store.get("reedly.syncMod", {}), syncGone = store.get("reedly.syncGone", {});
 let syncApplying = false, syncT = 0, syncBusy = false, syncLast = 0, syncDirty = false, syncNote = "";
 const syncUrl = () => helper.replace(/\/+$/, "") + "/sync/" + syncId;
@@ -1566,7 +1641,7 @@ function mergeIn(r, first) {
     syncGone = gone; localStorage.setItem("reedly.syncGone", JSON.stringify(gone));
     const uni = (a, b) => [...new Set([...(a || []), ...(b || [])])], max = (a, b) => { const o = { ...(a || {}) }; for (const [k, v] of Object.entries(b || {})) o[k] = Math.max(o[k] || 0, v); return o; };
     set("reedly.seen", uni(g("reedly.seen"), r.data["reedly.seen"]).slice(-40000));
-    for (const k of ["reedly.love", "reedly.likedTags"]) set(k, max(g(k), r.data[k]));
+    for (const k of ["reedly.love", "reedly.meh", "reedly.likedTags"]) set(k, max(g(k), r.data[k]));
     // Lists that grow on both phones are combined, never replaced. What you remove is kept out by the
     // "removed" lists (blocked blogs, removed links), which follow the newest change.
     for (const k of ["reedly.blocked", "reedly.linksGone"]) if ((r.mod?.[k] || 0) > (syncMod[k] || 0) && k in r.data) { set(k, r.data[k]); syncMod[k] = r.mod[k]; }
@@ -1576,7 +1651,7 @@ function mergeIn(r, first) {
     set("reedly.arenaQ", uni(g("reedly.arenaQ") ?? ARENA_Q, r.data["reedly.arenaQ"]));
     { const m = new Map(); for (const l of [...(g("reedly.links") || []), ...(r.data["reedly.links"] || [])]) if (!goneLinks.has(l.url) && !m.has(l.url)) m.set(l.url, l); set("reedly.links", [...m.values()]); }
     for (const k of SYNC_KEYS) {
-      if (["reedly.hearts", "reedly.seen", "reedly.love", "reedly.likedTags", "reedly.blogs", "reedly.found2", "reedly.blocked", "reedly.links", "reedly.linksGone", "reedly.arenaQ"].includes(k) || !(k in r.data)) continue;
+      if (["reedly.hearts", "reedly.seen", "reedly.love", "reedly.meh", "reedly.likedTags", "reedly.blogs", "reedly.found2", "reedly.blocked", "reedly.links", "reedly.linksGone", "reedly.arenaQ"].includes(k) || !(k in r.data)) continue;
       if (first && Array.isArray(r.data[k]) && k !== "reedly.blocked") {   // joining: keep both phones' lists
         const blockedAll = uni(g("reedly.blocked"), r.data["reedly.blocked"]);
         set(k, uni(k === "reedly.blogs" ? g(k) ?? DEFAULT_BLOGS : g(k), r.data[k]).filter(x => typeof x !== "string" || !["reedly.blogs", "reedly.found2"].includes(k) || !blockedAll.includes(x)));
@@ -1592,7 +1667,7 @@ function mergeIn(r, first) {
 // Bring the in-memory copies up to date after a merge, so the open screens show it.
 function reloadState() {
   hearts = store.get("reedly.hearts", []); heartSet.clear(); for (const h of hearts) heartSet.add(h.k);
-  love = store.get("reedly.love", {}); likedTags = store.get("reedly.likedTags", {});
+  love = store.get("reedly.love", {}); meh = store.get("reedly.meh", {}); likedTags = store.get("reedly.likedTags", {});
   blogs = store.get("reedly.blogs", DEFAULT_BLOGS); found = store.get("reedly.found2", []); blocked = store.get("reedly.blocked", []);
   links = store.get("reedly.links", []); boardsList = store.get("reedly.boards", []); cats = store.get("reedly.cats", cats);
   trial = store.get("reedly.trial", []); discover = store.get("reedly.discover", true);
@@ -2273,10 +2348,20 @@ function wireCard(card, it, slide) {
     x0 = e.clientX; y0 = e.clientY; moved = long = false; clearTimeout(lp);
     lp = setTimeout(() => { long = true; clearTimeout(single); last = 0; navigator.vibrate?.(12); openMenu(it, slide); }, 520);
   });
-  card.addEventListener("pointermove", e => { if (Math.hypot(e.clientX - x0, e.clientY - y0) > 10) { moved = true; clearTimeout(lp); } });
-  card.addEventListener("pointercancel", () => { moved = true; clearTimeout(lp); });
+  let sx = 0;
+  card.addEventListener("pointermove", e => {
+    const dx = e.clientX - x0, dy = e.clientY - y0;
+    if (Math.hypot(dx, dy) > 10) { moved = true; clearTimeout(lp); }
+    sx = it.kind !== "Saved" && dx < -12 && Math.abs(dy) < Math.abs(dx) * 0.6 ? dx : 0;   // sideways drag to the left: "Not for me"
+    card.style.transform = sx ? `translateX(${sx}px) rotate(${sx / 60}deg)` : ""; card.style.opacity = sx ? Math.max(0.35, 1 + sx / 300) : "";
+  });
+  const snapBack = () => { card.style.transition = "transform .2s,opacity .2s"; card.style.transform = card.style.opacity = ""; setTimeout(() => card.style.transition = "", 220); sx = 0; };
+  card.addEventListener("pointercancel", () => { moved = true; clearTimeout(lp); snapBack(); });
   card.addEventListener("pointerup", () => {
-    clearTimeout(lp); if (moved || long) return;
+    clearTimeout(lp);
+    if (sx < -90) { notForMe(it, slide); sx = 0; return; }
+    if (sx) snapBack();
+    if (moved || long) return;
     const now = Date.now();
     if (now - last < 300) { clearTimeout(single); last = 0; burst(card); if (!heartSet.has(it.k)) toggleHeart(it, slide); return; }
     last = now; single = setTimeout(() => openViewer(it, slide), 300);
@@ -2457,7 +2542,7 @@ function openMenu(it, slide) {
   add("Share", () => sharePhoto(it));
   if (it.url) add("Open the post", () => window.open(it.url, "_blank", "noopener"));
   if (it.kind === "Saved") add("Delete this saved photo", () => deleteSaved(it, slide), "danger");
-  else add("Not my taste · hide " + it.blog, () => hideSource(it, slide), "danger");
+  else { add("Not for me · show less like this", () => notForMe(it, slide)); add("Not my taste · hide " + it.blog, () => hideSource(it, slide), "danger"); }
   add("Cancel", () => {});
   document.getElementById("menu").hidden = false;
 }
@@ -2472,6 +2557,200 @@ function hideSource(it, slide) {
   for (let n = slide.nextElementSibling; n;) { const nx = n.nextElementSibling; if (n.dataset?.src === it.src) n.remove(); n = nx; }
   toast("Hidden: " + it.blog + ". You won't see it again.");
 }
+// ---- Topic switch and color moods: the chips under the top bar ----
+// A photo fits a topic when its source is one of the topic's blogs, or the source's name or the post's tags use the topic's words.
+const TOPIC_WORDS = {
+  luxury: "luxur|\\blux|old money|quiet luxury|yachts?\\b|classy|lavish|wealth|mansion|monaco|riviera|elegan|\\brich\\b|millionaire|billionaire|vanity",
+  cars: "\\bcars?\\b|supercar|hypercar|\\bauto|porsche|ferrari|lamborghini|bugatti|mclaren|\\bbmw\\b|mercedes|\\bamg\\b|aston martin|bentley|rolls.?royce|koenigsegg|pagani|\\bjdm\\b|carporn|\\bgt3\\b|automotive|motor",
+  f1: "\\bf1\\b|formula ?(1|one)|grand prix|motorsport|racing|le mans|verstappen|hamilton|red bull racing|scuderia|paddock",
+  architecture: "architect|building|brutalis|skyscraper|\\btowers?\\b|facade|concrete|\\bcity|cityscape|urban|art deco|\\bdeco\\b|bauhaus|modernis",
+  interiors: "interior|\\bhomes?\\b|living ?room|kitchen|bedroom|decor|apartment|\\bloft|\\bvilla|penthouse|house design|luxury homes",
+  fashion: "fashion|runway|editorial|vogue|chanel|\\bdior|couture|\\bstyle\\b|outfit|\\bdress|street ?style|prada|gucci|hermes|valentino",
+  models: "\\bmodels?\\b|glamou?r|portrait|bombshell|femin|beauty|victoria|lingerie|\\bangels?\\b|\\bgirls?\\b|women|woman|swimsuit|bikini",
+  menswear: "menswear|gentlem|tailor|\\bsuits?\\b|dapper|\\bmens\\b|men's|\\bmale\\b",
+  watches: "\\bwatch(es)?\\b|horolog|rolex|patek|audemars|\\bomega\\b|cartier|chronograph|wristwatch|tourbillon|richard mille",
+  minimal: "minimal|\\bdesk|setup|workspace|flat ?lay|\\bedc\\b|everyday carry|\\bgear\\b|linx|cknd|workstation",
+  travel: "travel|beach|\\bhotel|resort|island|old town|wanderlust|vacation|\\bcoast|santorini|amalfi",
+  nature: "nature|landscape|mountain|forest|ocean|\\blake\\b|sunset|waterfall",
+  food: "\\bfood|restaurant|coffee|cocktail|cuisine|dessert|\\bwine\\b",
+  street: "sneaker|streetwear|jordan|\\bnike\\b|yeezy|adidas",
+  tech: "\\btech|camera|gadget|industrial design|iphone|\\bapple\\b|computer|leica|keyboard",
+  photo: "photograph|\\bfilm\\b|35mm|black and white|\\bbw\\b|monochrome",
+  fitness: "fitness|\\bgym\\b|athlet|\\bsurf|workout",
+  art: "\\bart\\b|painting|renaissance|baroque|classical|museum|sculpture|old master|oil on canvas|fine art|rococo|pre.?raphaelite",
+  space: "\\bspace\\b|\\bnasa\\b|astronaut|galax|nebula|rocket|spacex|planet|\\bmoon\\b|\\bapod\\b|cosmos|\\bstars\\b|\\borbit|telescope|webb|hubble|image of the day",
+};
+const TOPIC_LABEL = { luxury: "Luxury", cars: "Cars", f1: "F1", architecture: "Architecture", interiors: "Interiors", fashion: "Fashion", models: "Models", menswear: "Menswear",
+  watches: "Watches", minimal: "Desks", travel: "Travel", nature: "Nature", food: "Food", street: "Sneakers", tech: "Tech", photo: "Photo", fitness: "Fitness", art: "Art", space: "Space" };
+const TOPIC_RE = Object.fromEntries(Object.entries(TOPIC_WORDS).map(([k, v]) => [k, new RegExp(v, "i")]));
+const TOPIC_BLOGS = Object.fromEntries(TOPICS.map(t => [t.id, new Set(t.blogs)]));
+const MOODS = [
+  { id: "blackgold", name: "Black & gold", sw: "linear-gradient(135deg,#111 50%,#C9A24E 50%)", ok: m => m.dark > 0.28 && m.gold > 0.05 },
+  { id: "bright", name: "Bright & white", sw: "linear-gradient(135deg,#fff 50%,#E8E2D6 50%)", ok: m => m.white > 0.28 && m.L > 0.55 },
+  { id: "moody", name: "Dark & moody", sw: "linear-gradient(135deg,#0b0b0b 50%,#3a3d44 50%)", ok: m => m.L < 0.3 },
+  { id: "warm", name: "Warm", sw: "linear-gradient(135deg,#E0703A 50%,#F2C38A 50%)", ok: m => m.warm > 0.28 },
+  { id: "blue", name: "Blue", sw: "linear-gradient(135deg,#1E4F8F 50%,#7FB6E8 50%)", ok: m => m.blue > 0.26 },
+  { id: "green", name: "Green", sw: "linear-gradient(135deg,#24563A 50%,#9CC79A 50%)", ok: m => m.green > 0.26 },
+];
+let topicId = null, moodId = null, relaxMood = false, moodSince = 0, filterRetries = 0;
+const filtering = () => !!(topicId || moodId);
+const srcFitsTopic = s => TOPIC_BLOGS[topicId]?.has(s.blog) || TOPIC_RE[topicId]?.test(s.blog) || false;
+const moodStat = new Map();   // photo -> color numbers, or null when the photo can't be read
+function fits(it, s) {
+  if (topicId && !srcFitsTopic(s) && !(it.tags || []).some(t => TOPIC_RE[topicId].test(t))) return false;
+  if (moodId) {
+    const m = moodStat.get(it.k);
+    if (m === undefined) { queueMood(it); return relaxMood; }
+    if (m === null) return relaxMood;
+    return MOODS.find(x => x.id === moodId).ok(m);
+  }
+  return true;
+}
+const fitIdx = s => { const n = Math.min(40, s.buf.length); for (let i = 0; i < n; i++) if (fits(s.buf[i], s)) return i; return -1; };
+
+// Color moods read a small copy of each waiting photo. Photos whose site doesn't allow that are just left unsorted.
+const moodQ = [], moodBusy = new Set();
+function queueMood(it) { if (moodBusy.has(it.k) || moodQ.some(x => x.k === it.k)) return; moodQ.push(it); pumpMood(); }
+function pumpMood() {
+  while (moodBusy.size < 4 && moodQ.length) {
+    const it = moodQ.shift(); if (moodStat.has(it.k)) continue;
+    moodBusy.add(it.k);
+    const im = new Image(); im.crossOrigin = "anonymous"; im.referrerPolicy = "no-referrer"; im.decoding = "async";
+    const done = v => { moodStat.set(it.k, v); moodBusy.delete(it.k); pumpMood(); if (moodId && !loading && !moodBusy.size && !moodQ.length) more(4); };
+    const tm = setTimeout(() => done(null), 8000);
+    im.onload = () => { clearTimeout(tm); try { done(colorStats(im)); } catch { done(null); } };
+    im.onerror = () => { clearTimeout(tm); done(null); };
+    const t = it.kind === "Saved" ? it.img : thumbOf(it); if (!t) { clearTimeout(tm); done(null); continue; }
+    im.src = t;
+  }
+}
+const moodCanvas = document.createElement("canvas"); moodCanvas.width = moodCanvas.height = 24;
+function colorStats(im) {
+  const c = moodCanvas.getContext("2d", { willReadFrequently: true }); c.drawImage(im, 0, 0, 24, 24);
+  const d = c.getImageData(0, 0, 24, 24).data; let n = 0, L = 0; const k = { dark: 0, white: 0, gold: 0, warm: 0, blue: 0, green: 0 };
+  for (let i = 0; i < d.length; i += 4) {
+    const r = d[i] / 255, g = d[i + 1] / 255, b = d[i + 2] / 255, mx = Math.max(r, g, b), mn = Math.min(r, g, b), l = (mx + mn) / 2, dd = mx - mn;
+    const sat = dd ? dd / (1 - Math.abs(2 * l - 1)) : 0;
+    let h = 0; if (dd) h = mx === r ? 60 * (((g - b) / dd) % 6) : mx === g ? 60 * ((b - r) / dd + 2) : 60 * ((r - g) / dd + 4); if (h < 0) h += 360;
+    n++; L += l;
+    if (l < 0.22) k.dark++;
+    if (l > 0.75 && sat < 0.18) k.white++;
+    if (h >= 32 && h <= 55 && sat > 0.35 && l > 0.3 && l < 0.78) k.gold++;
+    if ((h < 45 || h > 340) && sat > 0.35 && l > 0.25 && l < 0.8) k.warm++;
+    if (h >= 185 && h <= 250 && sat > 0.25 && l > 0.2 && l < 0.85) k.blue++;
+    if (h >= 75 && h <= 160 && sat > 0.2 && l > 0.15 && l < 0.8) k.green++;
+  }
+  for (const x in k) k[x] /= n; k.L = L / n; return k;
+}
+// While a mood is on, the waiting photos of every source get read in the background.
+setInterval(() => { if (!moodId || !feed) return; for (const s of feed.sources) for (const it of s.buf.slice(0, 12)) if (!moodStat.has(it.k)) queueMood(it); }, 1500);
+
+function drawChips() {
+  const box = document.getElementById("topicChips"); box.innerHTML = "";
+  const ids = [...new Set([...pickedTopics().map(t => t.id), "art", "space"])].filter(id => TOPIC_LABEL[id]);
+  const chip = (label, on, fn, sw) => { const b = document.createElement("button"); b.className = "chip"; b.setAttribute("aria-pressed", on);
+    if (sw) { const i = document.createElement("i"); i.className = "sw"; i.style.background = sw; b.append(i); } b.append(label); b.onclick = fn; box.append(b); return b; };
+  chip("All", !topicId && !moodId, () => setFilter(null, null));
+  for (const id of ids) chip(TOPIC_LABEL[id], topicId === id, () => setFilter(topicId === id ? null : id, moodId));
+  const sep = document.createElement("span"); sep.className = "chipSep"; box.append(sep);
+  for (const m of MOODS) chip(m.name, moodId === m.id, () => setFilter(topicId, moodId === m.id ? null : m.id), m.sw);
+  box.querySelector('[aria-pressed="true"]')?.scrollIntoView({ inline: "center", block: "nearest" });
+}
+function setFilter(t, m) {
+  if (m !== moodId) moodSince = Date.now();
+  topicId = t; moodId = m; relaxMood = false; filterRetries = 0; drawChips();
+  if (!feed) return;
+  // Wikimedia searches for the topic join in, so a topic with few of your blogs still has plenty.
+  const tp = TOPICS.find(x => x.id === t);
+  if (tp && useMore) for (const q of tp.wq) if (!feed.sources.some(x => x.ext === "commons" && x.extId === q)) { const x = makeExt("commons", q, q); feed.sources.push(x); mark(x.blog, "Wikimedia", "wait"); }
+  if (t === "space" && !feed.sources.some(x => x.ext === "commons" && x.extId === "Nebula")) { const x = makeExt("commons", "Nebula", "Nebula"); feed.sources.push(x); mark(x.blog, "Wikimedia", "wait"); }
+  // Cards you haven't reached yet go back in line, and new ones come from the topic.
+  const h = els.feed.clientHeight, cut = els.feed.scrollTop + h * 0.6;
+  for (const sl of [...els.feed.querySelectorAll(".slide")]) if (sl.offsetTop > cut && sl._it) { const it = sl._it; queued.delete(it.k); if (it._s && !it._s.dead) { it._s.buf.unshift(it); queued.add(it.k); } seenIO.unobserve(sl); sl.remove(); }
+  if (moodId) for (const s of feed.sources) for (const it of s.buf.slice(0, 12)) queueMood(it);
+  toLoad(feed, 6).forEach(fill);
+  const tail = document.getElementById("tail"); if (tail) tail.textContent = filtering() ? "Finding more " + filterName() + " photos…" : "Loading more photos…";
+  autoRuns = 0; more(8); setTimeout(() => more(8), 700); setTimeout(() => more(8), 2000);   // in case a load was already running
+  toast(filtering() ? filterName() + " only · tap All for everything" : "Everything");
+}
+const filterName = () => [topicId && TOPIC_LABEL[topicId], moodId && MOODS.find(x => x.id === moodId).name].filter(Boolean).join(" · ");
+
+// ---- "Not for me": swipe a photo left, or pick it from the hold menu. Its source comes up less; it isn't hidden. ----
+function notForMe(it, slide) {
+  const key = it._s?.blog || it.src; if (!key) return;
+  meh[key] = (meh[key] || 0) + 1; store.set("reedly.meh", meh);
+  for (const t of usefulTags(it.tags)) if (likedTags[t]) likedTags[t] = Math.max(0, likedTags[t] - 1);
+  store.set("reedly.likedTags", likedTags);
+  markSeen(it.k);
+  const card = slide.querySelector(".card");
+  card.style.transition = "transform .25s ease,opacity .25s ease"; card.style.transform = "translateX(-110%) rotate(-8deg)"; card.style.opacity = "0";
+  setTimeout(() => { const next = slide.nextElementSibling; seenIO.unobserve(slide); slide.remove(); if (next) els.feed.scrollTo({ top: next.offsetTop - (next.offsetTop % Math.max(1, els.feed.clientHeight)), behavior: "instant" }); more(2); }, 250);
+  toastUndo("Showing less from " + it.blog, () => { meh[key] = Math.max(0, (meh[key] || 1) - 1); store.set("reedly.meh", meh); toast("Undone"); });
+}
+function toastUndo(msg, undo) {
+  const t = document.getElementById("toast"); toast(msg + " · Undo"); t.classList.add("undo");
+  t.onclick = () => { t.onclick = null; t.classList.remove("undo"); undo(); };
+  clearTimeout(toastT); toastT = setTimeout(() => { t.classList.remove("on", "undo"); t.onclick = null; }, 4500);
+}
+
+// ---- Slideshow: full screen, one photo after another, from where you are in the feed ----
+const show = { el: document.getElementById("show"), i: 0, timer: 0, paused: false, lock: null, layer: 0 };
+const SHOW_SPEEDS = [4, 7, 12];
+let showSpeed = store.get("reedly.showSpeed", 7);
+const feedSlides = () => [...els.feed.querySelectorAll(".slide")];
+function openShow() {
+  const sl = feedSlides(); if (!sl.length) { toast("No photos yet"); return; }
+  const top = els.feed.scrollTop; show.i = Math.max(0, sl.findIndex(x => x.offsetTop + 2 >= top));
+  show.el.hidden = false; show.paused = false; show.el.classList.remove("ctl"); document.body.classList.add("showing");
+  history.pushState({ show: 1 }, "");
+  navigator.wakeLock?.request("screen").then(l => show.lock = l).catch(() => {});
+  drawShowCtl(); showAt(show.i, true);
+}
+function showAt(i, first) {
+  const sl = feedSlides();
+  if (i >= sl.length - 4) more(8);
+  if (i >= sl.length) { show.timer = setTimeout(() => showAt(i), 1500); return; }   // waiting for more photos
+  const slide = sl[i], img = slide.querySelector("img.main"), url = img?.src || img?.dataset.src;
+  if (!url) { showAt(i + 1); return; }
+  const pre = new Image(); pre.referrerPolicy = "no-referrer";
+  pre.onload = () => {
+    if (show.el.hidden) return;
+    show.i = i; show.layer ^= 1;
+    const a = show.el.querySelector(".sl" + show.layer), b = show.el.querySelector(".sl" + (show.layer ^ 1));
+    a.querySelector(".sb").src = url; a.querySelector(".sm").src = url;
+    a.style.setProperty("--d", showSpeed + 1 + "s"); a.classList.remove("on"); void a.offsetWidth; a.classList.add("on"); b.classList.remove("on");
+    markSeen(slide.dataset.k);
+    show.el.querySelector(".sname").textContent = slide._it?.blog || "";
+    show.el.querySelector(".sheart").setAttribute("aria-pressed", heartSet.has(slide.dataset.k));
+    const nx = sl[i + 1]?.querySelector("img.main"); if (nx) { const p2 = new Image(); p2.referrerPolicy = "no-referrer"; p2.src = nx.src || nx.dataset.src; }
+    schedule();
+  };
+  pre.onerror = () => showAt(i + 1);
+  pre.src = url;
+}
+function schedule() { clearTimeout(show.timer); if (!show.paused) show.timer = setTimeout(() => showAt(show.i + 1), showSpeed * 1000); }
+function closeShow(fromBack) {
+  if (show.el.hidden) return;
+  clearTimeout(show.timer); show.el.hidden = true; document.body.classList.remove("showing");
+  show.lock?.release?.().catch(() => {}); show.lock = null;
+  const sl = feedSlides()[show.i]; if (sl) els.feed.scrollTo({ top: sl.offsetTop, behavior: "instant" });
+  if (!fromBack && history.state?.show) history.back();
+}
+function drawShowCtl() {
+  show.el.querySelector(".spause").textContent = show.paused ? "Play" : "Pause";
+  show.el.querySelector(".sspeed").textContent = showSpeed + " s";
+}
+show.el.querySelector(".stap").onclick = () => show.el.classList.toggle("ctl");
+show.el.querySelector(".spause").onclick = () => { show.paused = !show.paused; drawShowCtl(); schedule(); };
+show.el.querySelector(".sspeed").onclick = () => { showSpeed = SHOW_SPEEDS[(SHOW_SPEEDS.indexOf(showSpeed) + 1) % SHOW_SPEEDS.length]; store.set("reedly.showSpeed", showSpeed); drawShowCtl(); schedule(); };
+show.el.querySelector(".snext").onclick = () => { clearTimeout(show.timer); showAt(show.i + 1); };
+show.el.querySelector(".sheart").onclick = () => { const sl = feedSlides()[show.i]; if (!sl?._it) return; const on = toggleHeart(sl._it, sl); show.el.querySelector(".sheart").setAttribute("aria-pressed", heartSet.has(sl.dataset.k)); };
+show.el.querySelector(".sclose").onclick = () => closeShow();
+document.getElementById("playBtn").onclick = openShow;
+addEventListener("popstate", () => closeShow(true));
+document.addEventListener("keydown", e => { if (show.el.hidden) return; if (e.key === "Escape") closeShow(); if (e.key === " ") { e.preventDefault(); show.el.querySelector(".spause").click(); } if (e.key === "ArrowRight") show.el.querySelector(".snext").click(); });
+drawChips(); document.documentElement.classList.toggle("chipsOn", view === "feed");
+
 async function deleteSaved(it, slide) {
   try { await idb("readwrite", st => st.delete(it.k)); } catch {}
   if (heartSet.has(it.k)) { hearts = hearts.filter(h => h.k !== it.k); heartSet.delete(it.k); store.set("reedly.hearts", hearts); }
