@@ -2323,12 +2323,14 @@ async function aiBackStatus() {
 }
 document.getElementById("aiBackZip").onclick = () => document.getElementById("zipFile").click();
 // ---- Updates: notice when a newer Boardsy is on the site, and work offline ----
-let myTag = null;
+// The version below and the one in version.json change together each time Boardsy is published.
+// (Comparing the site's file fingerprints gave false alarms: GitHub's servers don't all report the same one.)
+const BUILD = "2026-12-29.1";
 async function checkUpdate() {
   try {
-    const r = await fetch(location.pathname, { method: "HEAD", cache: "no-store" }), tag = r.headers.get("etag") || r.headers.get("last-modified");
-    if (!tag) return; if (myTag === null) { myTag = tag; return; }
-    if (tag !== myTag) { document.getElementById("updTxt").textContent = "New version of Boardsy ready" + ""; document.getElementById("updBar").hidden = false; }
+    const r = await fetch("version.json?t=" + Date.now(), { cache: "no-store" }); if (!r.ok) return;
+    const v = (await r.json()).v;
+    if (v && v !== BUILD) { document.getElementById("updTxt").textContent = "New version of Boardsy ready"; document.getElementById("updBar").hidden = false; }
   } catch {}
 }
 document.getElementById("updGo").onclick = () => location.reload();

@@ -26,3 +26,6 @@ In Chrome or Safari, use *Add to Home Screen* to install it like an app. Free, n
 - Nudity is filtered out for everyone.
 
 Designed with Claude.
+
+## Publishing
+Each time Boardsy is published, change `BUILD` in index.html and `v` in version.json to the same new value. The app shows "New version of Boardsy ready" only when they differ.
